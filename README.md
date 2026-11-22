@@ -44,8 +44,12 @@ Double-click **[`run_tests.bat`](file:///c:/Users/JA/Documents/Projects_2026/Stu
 | **Swim** | `Space` in water | Surface swim / tread water |
 | **Mine / Break** | `Left Click` (Hold) | Mine targeted block with tool/hand |
 | **Place / Use** | `Right Click` | Place held block / eat food / interact |
-| **Perspective** | `F5` | Toggle between 1st Person & 3rd Person camera |
+| **Perspective** | `F5` | Cycle 3 camera modes: 1st-Person, 3rd-Person Back, and 3rd-Person Front Selfie |
 | **Inventory & Craft** | `Tab` / `I` | Open 36-slot backpack and artisan crafting table |
+| **Silk Road Quests** | `J` | Open Silk Road Quests & Achievements (9-quest campaign) |
+| **World Map** | `M` | Open Tajikistan Topographic Map & Fast-Travel Waypoints |
+| **Cycle Weather** | `V` | Cycle dynamic alpine weather (Clear, Rain, Pamir Blizzard, Mist) |
+| **Settings & Language** | `P` / `L` | Open World Settings (`P`) or switch trilingual interface `EN` / `TG` / `RU` (`L`) |
 | **Hotbar Slots** | `1` - `9` | Select active item/block from hotbar |
 | **Pause Menu** | `Escape` | Pause game, access save game, settings, language |
 
@@ -118,6 +122,7 @@ TajikCraft procedurally generates 8 authentic biomes driven by layered `FastNois
   - *Chapan Coat*: Warm quilted wool/cotton outerwear providing +25°C cold resistance.
   - *Suzani Carpet Block*: Intricate embroidered medallion carpet block for interior decoration.
   - *Pamir Kord*: Traditional steel dagger crafted from Pamir ruby and forged iron.
+- **Minecraft-Feel Physics & Web Platform Features**: Includes a 9-quest Silk Road campaign with XP levels, translucent water pass & raycast Mountain Trout fishing, animated falling sand/gravel physics, interactive 3D wooden doors, wheat crop growth, 10-stage pixel-art block crack overlay, drifting voxel clouds, color-coded crafting ingredient pills with `Craftable only` filter, full state save persistence, virtual mobile touch controls, and Yandex Games SDK `LoadingAPI` / `GameplayAPI` compliance.
 
 ---
 

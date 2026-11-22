@@ -185,6 +185,19 @@
     #health-fill { background: var(--negative); }
     #hunger-fill { background: var(--warning); }
     #stamina-fill { background: var(--positive); }
+    #oxygen-fill { background: #38bdf8; }
+
+    /* Full-screen Feedback Vignettes */
+    #damage-vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 45; opacity: 0;
+      background: radial-gradient(circle, rgba(229, 72, 77, 0) 45%, rgba(229, 72, 77, 0.58) 100%);
+      transition: opacity 160ms ease-out;
+    }
+    #underwater-vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 44; opacity: 0;
+      background: radial-gradient(circle, rgba(16, 112, 148, 0.18) 30%, rgba(10, 66, 94, 0.55) 100%);
+      transition: opacity 220ms ease-out;
+    }
     #temp-label {
       font-family: var(--font-mono); font-size: 12px; line-height: 16px;
       color: var(--text-primary); font-weight: 500;
@@ -355,6 +368,18 @@
       border: 1px solid var(--border-hairline);
     }
     .craft-card-left { display: flex; align-items: center; gap: 8px; }
+    .craft-card-info { display: flex; flex-direction: column; gap: 2px; }
+    .craft-ings {
+      display: flex; flex-wrap: wrap; gap: 4px;
+      font-family: var(--font-mono); font-size: 11px; line-height: 15px;
+    }
+    .ing-pill {
+      padding: 1px 6px; border-radius: 4px;
+      background: var(--bg-deep); border: 1px solid var(--border-hairline);
+      font-variant-numeric: tabular-nums;
+    }
+    .ing-ok { color: var(--positive); border-color: rgba(76, 195, 138, 0.3); }
+    .ing-miss { color: var(--negative); border-color: rgba(229, 72, 77, 0.3); }
     .craft-card img { width: 24px; height: 24px; image-rendering: pixelated; }
     .craft-btn {
       height: 32px; padding: 0 12px; border-radius: 6px;
@@ -397,7 +422,7 @@
 
     /* Active Quest Tracker Card */
     #quest-tracker {
-      position: absolute; left: 24px; top: 156px; z-index: 10;
+      position: absolute; left: 24px; top: 168px; z-index: 10;
       padding: 12px 16px; border-radius: 12px;
       width: 264px; display: flex; flex-direction: column; gap: 6px;
       cursor: pointer;
@@ -512,9 +537,14 @@
     }
     .touch-btn:active { transform: scale(0.93); background: var(--bg-raised-hover); }
 
+    @media (max-width: 1180px) {
+      .mini-btn kbd { display: none; }
+      #compass-bar { left: 296px; font-size: 11px; }
+    }
+
     @media (max-width: 900px) {
       #info-overlay { left: 12px; top: 12px; padding: 8px 12px; min-width: 210px; }
-      #quest-tracker { left: 12px; top: 132px; width: 210px; padding: 8px 12px; }
+      #quest-tracker { left: 12px; top: 140px; width: 210px; padding: 8px 12px; }
       #top-actions { right: 12px; top: 12px; gap: 4px; }
       .mini-btn kbd { display: none; }
       .bars-row { gap: 8px; padding: 6px 12px; }
@@ -546,6 +576,8 @@
 </head>
 <body>
   <div id="canvas-container"></div>
+  <div id="damage-vignette"></div>
+  <div id="underwater-vignette"></div>
   <div id="crosshair">+</div>
   <div id="target-info"></div>
   <div id="compass-bar" class="surface-glass">N (0°) · X: 8 Z: 16</div>
@@ -576,6 +608,7 @@
     <button class="mini-btn" id="btn-top-craft" onclick="toggleInventory('crafting_table')"><span>Backpack</span> <kbd>Tab</kbd></button>
     <button class="mini-btn" id="btn-top-weather" onclick="cycleWeather()"><span>Weather</span> <kbd>V</kbd></button>
     <button class="mini-btn" id="btn-top-touch" onclick="toggleTouchUI()"><span>Touch</span></button>
+    <button class="mini-btn" id="btn-top-audio" onclick="toggleAudioMute()"><span>Sound</span></button>
     <button class="mini-btn" id="btn-top-settings" onclick="toggleSettings()"><span>Settings</span> <kbd>P</kbd></button>
   </div>
 
@@ -594,6 +627,10 @@
   <div id="hud-bottom">
     <div id="mining-bar-wrap"><div id="mining-bar-fill"></div></div>
     <div id="held-label">Wooden Pickaxe</div>
+    <div id="oxygen-wrap" class="bar-wrap surface-glass" style="display:none; width: 220px; padding: 6px 12px; border-radius: 10px;">
+      <span id="lbl-oxygen-bar">Breath · Нафас</span>
+      <div class="bar-bg"><div id="oxygen-fill" class="bar-fill"></div></div>
+    </div>
     <div class="bars-row surface-glass">
       <div class="bar-wrap">
         <span id="lbl-health-bar">Health · Саломатӣ</span>
@@ -655,6 +692,7 @@
       <div class="craft-side">
         <div class="panel-header">
           <h3 id="craft-header">Artisan crafting station</h3>
+          <button class="mini-btn" id="craft-filter-btn" onclick="toggleCraftFilter()">All recipes</button>
         </div>
         <p class="panel-sub">Craft tools, Tajik architecture, and bake traditional dishes</p>
         <div id="crafting-list" class="craft-list"></div>
@@ -720,6 +758,18 @@
       <button class="mini-btn" id="btn-lang-set" onclick="toggleLanguage()">English (EN)</button>
     </div>
     <div class="setting-row">
+      <span>Auto-jump obstacles</span>
+      <button class="mini-btn" id="btn-autojump-set" onclick="toggleAutoJump()">On</button>
+    </div>
+    <div class="setting-row">
+      <span>Sound effects</span>
+      <button class="mini-btn" id="btn-audio-set" onclick="toggleAudioMute()">On</button>
+    </div>
+    <div class="setting-row">
+      <span>Display mode</span>
+      <button class="mini-btn" id="btn-fullscreen-set" onclick="toggleFullscreen()">Fullscreen</button>
+    </div>
+    <div class="setting-row">
       <span>World seed</span>
       <div style="display:flex; gap:8px;">
         <input type="text" id="input-seed" value="19910909" style="width:128px;">
@@ -761,6 +811,7 @@
     const SAVE_KEY_MODS = 'tajikcraft_mods_v3';
     const SAVE_KEY_INV = 'tajikcraft_inv_v3';
     const SAVE_KEY_SEED = 'tajikcraft_seed_v3';
+    const SAVE_KEY_STATE = 'tajikcraft_state_v3';
 
     let WORLD_SEED = parseInt(localStorage.getItem(SAVE_KEY_SEED) || '19910909', 10);
 
@@ -797,7 +848,7 @@
       WHEAT: 45, COTTON: 46, MELON: 47, BED: 48, TORCH: 49,
       LEAVES_APPLE: 50, LEAVES_MULBERRY: 51, WOOD_WILLOW: 52, LEAVES_WILLOW: 53,
       DECORATIVE_TILE: 54, FARMLAND: 55, MEDICINAL_HERBS: 56, MUDBRICK_PAKHSA: 57,
-      WOODEN_STAIRS: 58, SNOW_GRASS: 59
+      WOODEN_STAIRS: 58, SNOW_GRASS: 59, WOODEN_DOOR_OPEN: 60, WHEAT_SPROUT: 61
     };
 
     const ITEMS = {
@@ -873,7 +924,9 @@
       [BLOCKS.MEDICINAL_HERBS]: { name: "Medicinal Mountain Herbs (Гиёҳ)", solid: false, transparent: true, is_plant: true, top: 62, side: 62 },
       [BLOCKS.MUDBRICK_PAKHSA]: { name: "Panjakent Mudbrick (Пахса)", solid: true, top: 63, side: 63, bottom: 63 },
       [BLOCKS.WOODEN_STAIRS]: { name: "Wooden Steps (Зина)", solid: true, top: 64, side: 64, bottom: 64 },
-      [BLOCKS.SNOW_GRASS]: { name: "Alpine Snow-Grass", solid: true, top: 4, side: 65, bottom: 1, drop: BLOCKS.DIRT }
+      [BLOCKS.SNOW_GRASS]: { name: "Alpine Snow-Grass", solid: true, top: 4, side: 65, bottom: 1, drop: BLOCKS.DIRT },
+      [BLOCKS.WOODEN_DOOR_OPEN]: { name: "Open Wooden Door (Дари кушода)", solid: false, transparent: true, top: 40, side: 40, bottom: 40, drop: BLOCKS.WOODEN_DOOR },
+      [BLOCKS.WHEAT_SPROUT]: { name: "Growing Wheat Sprout (Сабзаи гандум)", solid: false, transparent: true, is_plant: true, half_height: true, top: 51, side: 51, drop: ITEMS.WHEAT_SEEDS, dropItem: true }
     };
 
     const ITEM_DEFS = {
@@ -955,23 +1008,34 @@
       { id: ITEMS.OSHI_PALOV, count: 1, is_block: false, req: { [ITEMS.WHEAT]: 2, [ITEMS.RAW_MEAT]: 1 }, station: 'any' },
       { id: ITEMS.QURUTOB, count: 1, is_block: false, req: { [ITEMS.FATIR]: 1, [ITEMS.MILK_BOWL]: 1 }, station: 'any' },
       { id: ITEMS.GREEN_TEA, count: 2, is_block: false, req: { [BLOCKS.MEDICINAL_HERBS]: 1 }, station: 'any' },
-      { id: ITEMS.WHEAT_SEEDS, count: 2, is_block: false, req: { [ITEMS.WHEAT]: 1 }, station: 'any' }
+      { id: ITEMS.WHEAT_SEEDS, count: 2, is_block: false, req: { [ITEMS.WHEAT]: 1 }, station: 'any' },
+      { id: BLOCKS.WOODEN_DOOR, count: 1, is_block: true, req: { [BLOCKS.PLANKS]: 2 }, station: 'any' },
+      { id: BLOCKS.WOODEN_FENCE, count: 4, is_block: true, req: { [BLOCKS.PLANKS]: 2, [ITEMS.STICK]: 2 }, station: 'any' },
+      { id: BLOCKS.WOODEN_STAIRS, count: 4, is_block: true, req: { [BLOCKS.PLANKS]: 3 }, station: 'any' },
+      { id: BLOCKS.CHEST, count: 1, is_block: true, req: { [BLOCKS.PLANKS]: 6 }, station: 'any' },
+      { id: BLOCKS.BED, count: 1, is_block: true, req: { [BLOCKS.PLANKS]: 3, [ITEMS.WOOL]: 2 }, station: 'crafting_table' },
+      { id: BLOCKS.GLASS, count: 4, is_block: true, req: { [BLOCKS.SAND]: 2, [ITEMS.COAL]: 1 }, station: 'tandoor' },
+      { id: ITEMS.STONE_AXE, count: 1, is_block: false, req: { [BLOCKS.COBBLESTONE]: 3, [ITEMS.STICK]: 2 }, station: 'any' },
+      { id: ITEMS.IRON_SWORD, count: 1, is_block: false, req: { [ITEMS.IRON_INGOT]: 2, [ITEMS.STICK]: 1 }, station: 'crafting_table' }
     ];
 
     // --- PROCEDURAL AUDIO SYNTHESIZER ---
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
+    let audioMuted = false;
+    let autoJumpEnabled = true;
+    let dmgFxTimeout = null;
     function initAudio() {
       if (!audioCtx && AudioCtx) {
         try { audioCtx = new AudioCtx(); } catch (e) {}
       }
-      if (audioCtx && audioCtx.state === 'suspended') {
+      if (audioCtx && audioCtx.state === 'suspended' && !audioMuted) {
         audioCtx.resume().catch(() => {});
       }
     }
 
     function playSound(freqStart, freqEnd, dur, type = 'triangle', vol = 0.2) {
-      if (!audioCtx) return;
+      if (audioMuted || !audioCtx) return;
       try {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -983,6 +1047,62 @@
         osc.connect(gain); gain.connect(audioCtx.destination);
         osc.start(); osc.stop(audioCtx.currentTime + dur);
       } catch (e) {}
+    }
+
+    function syncAudioButtons() {
+      const topBtn = document.getElementById('btn-top-audio');
+      const setBtn = document.getElementById('btn-audio-set');
+      const dict = (typeof LANG_DICTS !== 'undefined' && typeof LANGS !== 'undefined') ? (LANG_DICTS[LANGS[langIdx]] || LANG_DICTS.en) : { audioOn: 'Sound', audioOff: 'Muted' };
+      if (topBtn) topBtn.innerHTML = `<span>${audioMuted ? dict.audioOff : dict.audioOn}</span>`;
+      if (setBtn) setBtn.innerText = audioMuted ? 'Muted' : 'On';
+    }
+
+    window.toggleAudioMute = function() {
+      audioMuted = !audioMuted;
+      if (audioMuted && audioCtx && audioCtx.state === 'running') {
+        audioCtx.suspend().catch(() => {});
+      } else if (!audioMuted && audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      syncAudioButtons();
+      if (typeof window.saveAllGameState === 'function') window.saveAllGameState(true);
+      showBanner(audioMuted ? 'Audio muted' : 'Audio enabled');
+    };
+
+    window.toggleFullscreen = function() {
+      const btn = document.getElementById('btn-fullscreen-set');
+      if (!document.fullscreenElement) {
+        const req = document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : null;
+        if (req && typeof req.catch === 'function') req.catch(() => {});
+        if (btn) btn.innerText = 'Exit Fullscreen';
+      } else {
+        const ex = document.exitFullscreen ? document.exitFullscreen() : null;
+        if (ex && typeof ex.catch === 'function') ex.catch(() => {});
+        if (btn) btn.innerText = 'Fullscreen';
+      }
+    };
+
+    window.toggleAutoJump = function() {
+      autoJumpEnabled = !autoJumpEnabled;
+      const btn = document.getElementById('btn-autojump-set');
+      if (btn) btn.innerText = autoJumpEnabled ? 'On' : 'Off';
+      if (typeof window.saveAllGameState === 'function') window.saveAllGameState(true);
+      showBanner(autoJumpEnabled ? 'Auto-jump enabled' : 'Auto-jump disabled');
+    };
+
+    function triggerDamageFeedback(causeText) {
+      hurtTilt = Math.max(hurtTilt, 0.30);
+      if (causeText) {
+        const dc = document.getElementById('death-cause');
+        if (dc) dc.innerText = causeText;
+      }
+      const vig = document.getElementById('damage-vignette');
+      if (vig) {
+        vig.style.opacity = '0.9';
+        clearTimeout(dmgFxTimeout);
+        dmgFxTimeout = setTimeout(() => { vig.style.opacity = '0'; }, 260);
+      }
+      playSound(115, 48, 0.14, 'sawtooth', 0.25);
     }
 
     function playDutarStrum() {
@@ -1078,6 +1198,22 @@
     const starField = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.2, transparent: true, opacity: 0.0 }));
     scene.add(starField);
 
+    // Procedural Layered Voxel Clouds
+    const cloudGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 });
+    const cloudSlabs = [];
+    for (let i = 0; i < 26; i++) {
+      const cw = 8 + Math.floor(Math.random() * 14);
+      const cd = 6 + Math.floor(Math.random() * 10);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(cw, 1.4, cd), cloudMat);
+      const rx = (Math.random() - 0.5) * 180;
+      const rz = (Math.random() - 0.5) * 180;
+      slab.position.set(rx, 64 + (i % 3) * 0.4, rz);
+      cloudGroup.add(slab);
+      cloudSlabs.push({ mesh: slab, relX: rx, relZ: rz });
+    }
+    scene.add(cloudGroup);
+
     // Weather Particles (Rain & Pamir Blizzard Snowflakes)
     const weatherGeo = new THREE.BufferGeometry();
     const wPos = new Float32Array(1200 * 3);
@@ -1109,6 +1245,14 @@
       transparent: true,
       alphaTest: 0.15
     });
+    const waterMaterial = new THREE.MeshLambertMaterial({
+      map: blockAtlasTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
 
     function createTexturedBoxGeo(w, h, d, tileIdx) {
       const geo = new THREE.BoxGeometry(w, h, d);
@@ -1128,22 +1272,82 @@
       return geo;
     }
 
-    // Mining Particle Bursts
+    // Mining, Splash, Ember, Smoke & Food Particle Bursts
     const breakParticles = [];
+    const emberGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xffb300 });
+    const smokeGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    const smokeMat = new THREE.MeshBasicMaterial({ color: 0xcfd8dc });
+    const splashGeo = new THREE.BoxGeometry(0.10, 0.10, 0.10);
+    const splashMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const crumbGeo = new THREE.BoxGeometry(0.06, 0.06, 0.06);
+    const crumbMat = new THREE.MeshBasicMaterial({ color: 0xd99b43 });
+    const sparkleGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
+    const sparkleMat = new THREE.MeshBasicMaterial({ color: 0x4cc38a });
+
     function spawnBreakParticles(wx, wy, wz, bId) {
       const def = BLOCK_DEFS[bId] || BLOCK_DEFS[BLOCKS.STONE];
       const tile = def.side !== undefined ? def.side : (def.top || 3);
       const pGeo = createTexturedBoxGeo(0.14, 0.14, 0.14, tile);
+      const batch = { count: 8 };
       for (let i = 0; i < 8; i++) {
         const m = new THREE.Mesh(pGeo, entityAtlasMaterial);
         m.position.set(wx + 0.5 + (Math.random() - 0.5) * 0.5, wy + 0.5 + (Math.random() - 0.5) * 0.5, wz + 0.5 + (Math.random() - 0.5) * 0.5);
         scene.add(m);
         breakParticles.push({
           mesh: m,
+          batch,
           vx: (Math.random() - 0.5) * 3.5,
           vy: 1.5 + Math.random() * 2.5,
           vz: (Math.random() - 0.5) * 3.5,
           life: 0.45
+        });
+      }
+    }
+
+    function spawnSplashParticles(wx, wy, wz) {
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(splashGeo, splashMat);
+        m.position.set(wx + (Math.random() - 0.5) * 0.6, wy, wz + (Math.random() - 0.5) * 0.6);
+        scene.add(m);
+        breakParticles.push({
+          mesh: m, sharedGeo: true,
+          vx: (Math.random() - 0.5) * 3.6,
+          vy: 2.2 + Math.random() * 2.8,
+          vz: (Math.random() - 0.5) * 3.6,
+          life: 0.42
+        });
+      }
+    }
+
+    function spawnEatParticles() {
+      const fwdX = -Math.sin(player.yaw) * 0.65;
+      const fwdZ = -Math.cos(player.yaw) * 0.65;
+      for (let i = 0; i < 7; i++) {
+        const m = new THREE.Mesh(crumbGeo, crumbMat);
+        m.position.set(player.pos.x + fwdX + (Math.random() - 0.5) * 0.18, player.pos.y + 1.38 + (Math.random() - 0.5) * 0.12, player.pos.z + fwdZ + (Math.random() - 0.5) * 0.18);
+        scene.add(m);
+        breakParticles.push({
+          mesh: m, sharedGeo: true,
+          vx: (Math.random() - 0.5) * 1.8,
+          vy: 1.0 + Math.random() * 1.2,
+          vz: (Math.random() - 0.5) * 1.8,
+          life: 0.35
+        });
+      }
+    }
+
+    function spawnCropSparkleParticles(wx, wy, wz) {
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(sparkleGeo, sparkleMat);
+        m.position.set(wx + 0.5 + (Math.random() - 0.5) * 0.5, wy + 0.3 + Math.random() * 0.5, wz + 0.5 + (Math.random() - 0.5) * 0.5);
+        scene.add(m);
+        breakParticles.push({
+          mesh: m, sharedGeo: true, noGrav: true,
+          vx: (Math.random() - 0.5) * 0.5,
+          vy: 0.9 + Math.random() * 0.8,
+          vz: (Math.random() - 0.5) * 0.5,
+          life: 0.55
         });
       }
     }
@@ -1305,9 +1509,43 @@
       avatarHandMount = rig.handMount;
     })();
 
-    // 3D Block Mining Crack Overlay Box & Dropped Item Entities
+    // 10-Stage Procedural Pixel-Art Block Crack Overlay & Dropped Item Entities
+    const crackTextures = [];
+    for (let st = 0; st < 10; st++) {
+      const cc = document.createElement('canvas');
+      cc.width = 16; cc.height = 16;
+      const ctx = cc.getContext('2d');
+      ctx.clearRect(0, 0, 16, 16);
+      ctx.fillStyle = 'rgba(18, 17, 15, 0.88)';
+      const arms = [
+        [[7,7],[6,6],[5,5],[4,5],[3,4],[2,3],[1,2]],
+        [[8,8],[9,7],[10,6],[11,6],[12,5],[13,4],[14,3]],
+        [[7,8],[6,9],[5,10],[5,11],[4,12],[3,13],[2,14]],
+        [[8,7],[9,9],[10,10],[11,11],[12,12],[13,13],[14,14]],
+        [[7,6],[7,4],[8,3],[7,2],[8,1]],
+        [[8,9],[8,11],[7,12],[8,13],[7,14]],
+        [[6,8],[4,8],[3,7],[2,8],[1,8]],
+        [[9,7],[11,8],[12,8],[13,9],[14,8]]
+      ];
+      const reach = Math.ceil(((st + 1) / 10) * 7);
+      const branches = Math.min(arms.length, 2 + st);
+      for (let b = 0; b < branches; b++) {
+        const pts = arms[b];
+        for (let p = 0; p < Math.min(pts.length, reach); p++) {
+          ctx.fillRect(pts[p][0], pts[p][1], 1, 1);
+          if (st >= 6 && p < 3) ctx.fillRect(pts[p][0] + 1, pts[p][1], 1, 1);
+        }
+      }
+      const ctex = new THREE.CanvasTexture(cc);
+      ctex.magFilter = THREE.NearestFilter;
+      ctex.minFilter = THREE.NearestFilter;
+      crackTextures.push(ctex);
+    }
     const crackBoxGeo = new THREE.BoxGeometry(1.012, 1.012, 1.012);
-    const crackBoxMat = new THREE.MeshBasicMaterial({ color: 0x12110f, wireframe: true, transparent: true, opacity: 0.0 });
+    const crackBoxMat = new THREE.MeshBasicMaterial({
+      map: crackTextures[0], transparent: true, opacity: 0.9,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    });
     const crackBoxMesh = new THREE.Mesh(crackBoxGeo, crackBoxMat);
     crackBoxMesh.visible = false;
     scene.add(crackBoxMesh);
@@ -1334,6 +1572,7 @@
     // --- VOXEL WORLD, 8 BIOMES, LANDMARKS & STREAMING ---
     const worldVoxels = new Map();
     const chunks = new Map();
+    const waterChunks = new Map();
     const modifiedBlocks = JSON.parse(localStorage.getItem(SAVE_KEY_MODS) || '{}');
     let gameSeason = 'Spring';
     let currentWeather = 'clear';
@@ -1654,7 +1893,10 @@
           if (z >= 2) {
             for (let y = 1; y < 4; y++) {
               if (x === 0 || x === 7 || z === 2 || z === 7) {
-                if (z === 2 && x === 3 && y < 3) continue;
+                if (z === 2 && x === 3 && y < 3) {
+                  setVoxelWorld(ox + x, oy + y, oz + z, BLOCKS.WOODEN_DOOR);
+                  continue;
+                }
                 if ((x === 0 || x === 7) && z === 5 && y === 2) {
                   setVoxelWorld(ox + x, oy + y, oz + z, BLOCKS.GLASS);
                 } else {
@@ -1776,6 +2018,31 @@
       }
     }
 
+    function addDoorPanel(x, y, z, tileIdx, isOpen, pos, norm, uv, col) {
+      const tx = tileIdx % ATLAS_TILES, ty = Math.floor(tileIdx / ATLAS_TILES);
+      const u0 = tx * UV_STEP, v0 = 1.0 - (ty + 1) * UV_STEP;
+      const u1 = u0 + UV_STEP, v1 = v0 + UV_STEP;
+      const x0 = isOpen ? x + 0.02 : x, x1 = isOpen ? x + 0.20 : x + 1;
+      const z0 = isOpen ? z : z + 0.41, z1 = isOpen ? z + 1 : z + 0.59;
+      const y0 = y, y1 = y + 1;
+      const sides = [
+        { c: [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]], n: [0,0,1], l: 0.90 },
+        { c: [[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]], n: [0,0,-1], l: 0.82 },
+        { c: [[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]], n: [1,0,0], l: 0.88 },
+        { c: [[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]], n: [-1,0,0], l: 0.80 },
+        { c: [[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]], n: [0,1,0], l: 1.0 },
+        { c: [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]], n: [0,-1,0], l: 0.60 }
+      ];
+      for (const s of sides) {
+        pushV(pos, norm, uv, col, s.c[0][0], s.c[0][1], s.c[0][2], s.n, u0, v0, s.l);
+        pushV(pos, norm, uv, col, s.c[1][0], s.c[1][1], s.c[1][2], s.n, u1, v0, s.l);
+        pushV(pos, norm, uv, col, s.c[2][0], s.c[2][1], s.c[2][2], s.n, u1, v1, s.l);
+        pushV(pos, norm, uv, col, s.c[0][0], s.c[0][1], s.c[0][2], s.n, u0, v0, s.l);
+        pushV(pos, norm, uv, col, s.c[2][0], s.c[2][1], s.c[2][2], s.n, u1, v1, s.l);
+        pushV(pos, norm, uv, col, s.c[3][0], s.c[3][1], s.c[3][2], s.n, u0, v1, s.l);
+      }
+    }
+
     // --- CHUNK MESH BUILDER ---
     const facesDef = [
       { dir: [0, 1, 0], norm: [0, 1, 0], light: 1.0, corners: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]], prop: 'top' },
@@ -1794,8 +2061,15 @@
         old.geometry.dispose();
         chunks.delete(key);
       }
+      if (waterChunks.has(key)) {
+        const oldW = waterChunks.get(key);
+        scene.remove(oldW);
+        oldW.geometry.dispose();
+        waterChunks.delete(key);
+      }
 
       const positions = [], normals = [], uvs = [], colors = [];
+      const wPos = [], wNorm = [], wUv = [], wCol = [];
       for (let x = 0; x < CHUNK_SIZE; x++) {
         for (let z = 0; z < CHUNK_SIZE; z++) {
           const wx = cx * CHUNK_SIZE + x;
@@ -1808,8 +2082,37 @@
               addTorchPost(wx, y, wz, def.side, positions, normals, uvs, colors);
               continue;
             }
+            if (bId === BLOCKS.WOODEN_DOOR || bId === BLOCKS.WOODEN_DOOR_OPEN) {
+              addDoorPanel(wx, y, wz, def.side, bId === BLOCKS.WOODEN_DOOR_OPEN, positions, normals, uvs, colors);
+              continue;
+            }
             if (def.is_plant) {
-              addPlantQuad(wx, y, wz, def.side, positions, normals, uvs, colors);
+              addPlantQuad(wx, y, wz, def.side, positions, normals, uvs, colors, def.half_height ? 0.48 : 1.0);
+              continue;
+            }
+            if (bId === BLOCKS.WATER) {
+              const waterAbove = (getVoxelWorld(wx, y + 1, wz) === BLOCKS.WATER);
+              for (const face of facesDef) {
+                const nId = getVoxelWorld(wx + face.dir[0], y + face.dir[1], wz + face.dir[2]);
+                const nDef = BLOCK_DEFS[nId] || BLOCK_DEFS[BLOCKS.AIR];
+                if (nId !== BLOCKS.WATER && (!nDef.solid || nDef.transparent)) {
+                  const tileIdx = def[face.prop] !== undefined ? def[face.prop] : (def.side || 0);
+                  const tx = tileIdx % ATLAS_TILES, ty = Math.floor(tileIdx / ATLAS_TILES);
+                  const u0 = tx * UV_STEP, v0 = 1.0 - (ty + 1) * UV_STEP;
+                  const u1 = u0 + UV_STEP, v1 = v0 + UV_STEP;
+                  const c = face.corners;
+                  const vy0 = (c[0][1] === 1 && !waterAbove) ? y + 0.88 : y + c[0][1];
+                  const vy1 = (c[1][1] === 1 && !waterAbove) ? y + 0.88 : y + c[1][1];
+                  const vy2 = (c[2][1] === 1 && !waterAbove) ? y + 0.88 : y + c[2][1];
+                  const vy3 = (c[3][1] === 1 && !waterAbove) ? y + 0.88 : y + c[3][1];
+                  pushV(wPos, wNorm, wUv, wCol, wx+c[0][0], vy0, wz+c[0][2], face.norm, u0, v0, face.light, true);
+                  pushV(wPos, wNorm, wUv, wCol, wx+c[1][0], vy1, wz+c[1][2], face.norm, u1, v0, face.light, true);
+                  pushV(wPos, wNorm, wUv, wCol, wx+c[2][0], vy2, wz+c[2][2], face.norm, u1, v1, face.light, true);
+                  pushV(wPos, wNorm, wUv, wCol, wx+c[0][0], vy0, wz+c[0][2], face.norm, u0, v0, face.light, true);
+                  pushV(wPos, wNorm, wUv, wCol, wx+c[2][0], vy2, wz+c[2][2], face.norm, u1, v1, face.light, true);
+                  pushV(wPos, wNorm, wUv, wCol, wx+c[3][0], vy3, wz+c[3][2], face.norm, u0, v1, face.light, true);
+                }
+              }
               continue;
             }
             for (const face of facesDef) {
@@ -1821,34 +2124,46 @@
                 const u0 = tx * UV_STEP, v0 = 1.0 - (ty + 1) * UV_STEP;
                 const u1 = u0 + UV_STEP, v1 = v0 + UV_STEP;
                 const c = face.corners;
-                const isWater = (bId === BLOCKS.WATER);
-                const l0 = isWater ? face.light : face.light * computeVertexAO(wx, y, wz, c[0][0], c[0][1], c[0][2]);
-                const l1 = isWater ? face.light : face.light * computeVertexAO(wx, y, wz, c[1][0], c[1][1], c[1][2]);
-                const l2 = isWater ? face.light : face.light * computeVertexAO(wx, y, wz, c[2][0], c[2][1], c[2][2]);
-                const l3 = isWater ? face.light : face.light * computeVertexAO(wx, y, wz, c[3][0], c[3][1], c[3][2]);
-                pushV(positions, normals, uvs, colors, wx+c[0][0], y+c[0][1], wz+c[0][2], face.norm, u0, v0, l0, isWater);
-                pushV(positions, normals, uvs, colors, wx+c[1][0], y+c[1][1], wz+c[1][2], face.norm, u1, v0, l1, isWater);
-                pushV(positions, normals, uvs, colors, wx+c[2][0], y+c[2][1], wz+c[2][2], face.norm, u1, v1, l2, isWater);
-                pushV(positions, normals, uvs, colors, wx+c[0][0], y+c[0][1], wz+c[0][2], face.norm, u0, v0, l0, isWater);
-                pushV(positions, normals, uvs, colors, wx+c[2][0], y+c[2][1], wz+c[2][2], face.norm, u1, v1, l2, isWater);
-                pushV(positions, normals, uvs, colors, wx+c[3][0], y+c[3][1], wz+c[3][2], face.norm, u0, v1, l3, isWater);
+                const l0 = face.light * computeVertexAO(wx, y, wz, c[0][0], c[0][1], c[0][2]);
+                const l1 = face.light * computeVertexAO(wx, y, wz, c[1][0], c[1][1], c[1][2]);
+                const l2 = face.light * computeVertexAO(wx, y, wz, c[2][0], c[2][1], c[2][2]);
+                const l3 = face.light * computeVertexAO(wx, y, wz, c[3][0], c[3][1], c[3][2]);
+                pushV(positions, normals, uvs, colors, wx+c[0][0], y+c[0][1], wz+c[0][2], face.norm, u0, v0, l0);
+                pushV(positions, normals, uvs, colors, wx+c[1][0], y+c[1][1], wz+c[1][2], face.norm, u1, v0, l1);
+                pushV(positions, normals, uvs, colors, wx+c[2][0], y+c[2][1], wz+c[2][2], face.norm, u1, v1, l2);
+                pushV(positions, normals, uvs, colors, wx+c[0][0], y+c[0][1], wz+c[0][2], face.norm, u0, v0, l0);
+                pushV(positions, normals, uvs, colors, wx+c[2][0], y+c[2][1], wz+c[2][2], face.norm, u1, v1, l2);
+                pushV(positions, normals, uvs, colors, wx+c[3][0], y+c[3][1], wz+c[3][2], face.norm, u0, v1, l3);
               }
             }
           }
         }
       }
 
-      if (positions.length === 0) return;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      const mesh = new THREE.Mesh(geo, chunkMaterial);
-      mesh.receiveShadow = true;
-      mesh.castShadow = true;
-      scene.add(mesh);
-      chunks.set(key, mesh);
+      if (positions.length > 0) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        const mesh = new THREE.Mesh(geo, chunkMaterial);
+        mesh.receiveShadow = true;
+        mesh.castShadow = true;
+        scene.add(mesh);
+        chunks.set(key, mesh);
+      }
+
+      if (wPos.length > 0) {
+        const wGeo = new THREE.BufferGeometry();
+        wGeo.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
+        wGeo.setAttribute('normal', new THREE.Float32BufferAttribute(wNorm, 3));
+        wGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wUv, 2));
+        wGeo.setAttribute('color', new THREE.Float32BufferAttribute(wCol, 3));
+        const wMesh = new THREE.Mesh(wGeo, waterMaterial);
+        wMesh.renderOrder = 2;
+        scene.add(wMesh);
+        waterChunks.set(key, wMesh);
+      }
     }
 
     function rebuildChunkAndNeighbors(wx, wz) {
@@ -1871,22 +2186,23 @@
       else col.push(l, l, l);
     }
 
-    function addPlantQuad(x, y, z, tileIdx, pos, norm, uv, col) {
+    function addPlantQuad(x, y, z, tileIdx, pos, norm, uv, col, height = 1.0) {
       const tx = tileIdx % ATLAS_TILES, ty = Math.floor(tileIdx / ATLAS_TILES);
       const u0 = tx * UV_STEP, v0 = 1.0 - (ty + 1) * UV_STEP;
       const u1 = u0 + UV_STEP, v1 = v0 + UV_STEP;
+      const yt = y + height;
       pushV(pos, norm, uv, col, x, y, z, [0,1,0], u0, v0, 1.0);
       pushV(pos, norm, uv, col, x+1, y, z+1, [0,1,0], u1, v0, 1.0);
-      pushV(pos, norm, uv, col, x+1, y+1, z+1, [0,1,0], u1, v1, 1.0);
+      pushV(pos, norm, uv, col, x+1, yt, z+1, [0,1,0], u1, v1, 1.0);
       pushV(pos, norm, uv, col, x, y, z, [0,1,0], u0, v0, 1.0);
-      pushV(pos, norm, uv, col, x+1, y+1, z+1, [0,1,0], u1, v1, 1.0);
-      pushV(pos, norm, uv, col, x, y+1, z, [0,1,0], u0, v1, 1.0);
+      pushV(pos, norm, uv, col, x+1, yt, z+1, [0,1,0], u1, v1, 1.0);
+      pushV(pos, norm, uv, col, x, yt, z, [0,1,0], u0, v1, 1.0);
       pushV(pos, norm, uv, col, x, y, z+1, [0,1,0], u0, v0, 1.0);
       pushV(pos, norm, uv, col, x+1, y, z, [0,1,0], u1, v0, 1.0);
-      pushV(pos, norm, uv, col, x+1, y+1, z, [0,1,0], u1, v1, 1.0);
+      pushV(pos, norm, uv, col, x+1, yt, z, [0,1,0], u1, v1, 1.0);
       pushV(pos, norm, uv, col, x, y, z+1, [0,1,0], u0, v0, 1.0);
-      pushV(pos, norm, uv, col, x+1, y+1, z, [0,1,0], u1, v1, 1.0);
-      pushV(pos, norm, uv, col, x, y+1, z+1, [0,1,0], u0, v1, 1.0);
+      pushV(pos, norm, uv, col, x+1, yt, z, [0,1,0], u1, v1, 1.0);
+      pushV(pos, norm, uv, col, x, yt, z+1, [0,1,0], u0, v1, 1.0);
     }
 
     // Dynamic Infinite Streaming
@@ -1914,7 +2230,7 @@
             } else {
               chunkQueue.push([cx, cz]);
             }
-          } else if (!chunks.has(k)) {
+          } else if (!chunks.has(k) && !waterChunks.has(k)) {
             chunkQueue.push([cx, cz]);
           }
         }
@@ -1930,6 +2246,14 @@
           scene.remove(mesh);
           mesh.geometry.dispose();
           chunks.delete(key);
+        }
+      }
+      for (const [key, wMesh] of waterChunks.entries()) {
+        const [cx, cz] = key.split(',').map(Number);
+        if (Math.abs(cx - pcx) > RENDER_DIST + 2 || Math.abs(cz - pcz) > RENDER_DIST + 2) {
+          scene.remove(wMesh);
+          wMesh.geometry.dispose();
+          waterChunks.delete(key);
         }
       }
     }
@@ -1951,23 +2275,26 @@
 
       const isMerchant = (type === 'merchant');
       const legs = [];
+      const hurtMats = [];
       if (isMerchant) {
         const mRig = buildMinecraftCharacterRig(group, true);
         legs.push(mRig.legLPivot, mRig.legRPivot, mRig.armLPivot, mRig.armRPivot);
       } else {
+        const mobMat = entityAtlasMaterial.clone();
+        hurtMats.push(mobMat);
         const bodyGeo = fly
           ? createTexturedBoxGeo(1.4, 0.18, 0.55, coatTile)
           : createTexturedBoxGeo(0.7, 0.65, 1.15, coatTile);
-        const body = new THREE.Mesh(bodyGeo, entityAtlasMaterial);
+        const body = new THREE.Mesh(bodyGeo, mobMat);
         body.position.y = fly ? 0 : 0.78;
         group.add(body);
 
-        const head = new THREE.Mesh(createTexturedBoxGeo(0.42, 0.42, 0.48, coatTile), entityAtlasMaterial);
+        const head = new THREE.Mesh(createTexturedBoxGeo(0.42, 0.42, 0.48, coatTile), mobMat);
         head.position.set(0, fly ? 0.1 : 1.18, -0.68);
         group.add(head);
 
         if (hasHorns) {
-          const horn = new THREE.Mesh(createTexturedBoxGeo(0.95, 0.25, 0.35, 140), entityAtlasMaterial);
+          const horn = new THREE.Mesh(createTexturedBoxGeo(0.95, 0.25, 0.35, 140), mobMat);
           horn.position.set(0, 1.48, -0.6);
           group.add(horn);
         }
@@ -1975,7 +2302,7 @@
         if (!fly) {
           const legGeo = createTexturedBoxGeo(0.18, 0.55, 0.18, coatTile);
           [[-0.24, 0.28, -0.38], [0.24, 0.28, -0.38], [-0.24, 0.28, 0.38], [0.24, 0.28, 0.38]].forEach(p => {
-            const l = new THREE.Mesh(legGeo, entityAtlasMaterial);
+            const l = new THREE.Mesh(legGeo, mobMat);
             l.position.set(p[0], p[1], p[2]);
             group.add(l);
             legs.push(l);
@@ -1986,7 +2313,7 @@
       group.position.set(x, y, z);
       group.userData = { animalRef: null };
       scene.add(group);
-      const animObj = { group, legs, type, name, health, fly, hostile, wanderTimer: 1.5, dx: 0, dz: 0, cooldown: 0, kbX: 0, kbZ: 0, hurtTimer: 0 };
+      const animObj = { group, legs, hurtMats, type, name, health, fly, hostile, wanderTimer: 1.5, dx: 0, dz: 0, cooldown: 0, kbX: 0, kbZ: 0, hurtTimer: 0 };
       group.userData.animalRef = animObj;
       group.traverse(c => { c.userData.animalRef = animObj; });
       animals.push(animObj);
@@ -1996,8 +2323,8 @@
     const player = {
       pos: new THREE.Vector3(7.5, 27.001, 16.5),
       vel: new THREE.Vector3(),
-      yaw: 0, pitch: 0.04, onGround: true, inWater: false,
-      health: 100, hunger: 100, stamina: 100, temp: 36.6,
+      yaw: 0, pitch: 0.04, onGround: true, inWater: false, wasInWater: false,
+      health: 100, hunger: 100, stamina: 100, oxygen: 100, temp: 36.6,
       thirdPerson: false, crouch: false,
       mountedAnimal: null,
       spawn: new THREE.Vector3(7.5, 27.001, 16.5),
@@ -2030,6 +2357,29 @@
     let activeSlot = 0;
     let currentStation = 'crafting_table';
     let swingTimer = 0;
+    let eatAnimTimer = 0;
+    let dmgFxCooldown = 0;
+    let gameplayActive = false;
+
+    function notifyGameplayStart() {
+      if (gameplayActive) return;
+      gameplayActive = true;
+      try {
+        if (window.ysdk && window.ysdk.features && window.ysdk.features.GameplayAPI) {
+          window.ysdk.features.GameplayAPI.start();
+        }
+      } catch (e) {}
+    }
+
+    function notifyGameplayStop() {
+      if (!gameplayActive) return;
+      gameplayActive = false;
+      try {
+        if (window.ysdk && window.ysdk.features && window.ysdk.features.GameplayAPI) {
+          window.ysdk.features.GameplayAPI.stop();
+        }
+      } catch (e) {}
+    }
 
     function addItemToInventory(id, count, is_block) {
       if (!id || count <= 0) return;
@@ -2068,9 +2418,17 @@
     }
 
     function updateHandModel() {
-      if (handMesh) { handGroup.remove(handMesh); handMesh = null; }
+      if (handMesh) {
+        handGroup.remove(handMesh);
+        if (handMesh.geometry) handMesh.geometry.dispose();
+        handMesh = null;
+      }
       if (avatarHandMount) {
-        while (avatarHandMount.children.length > 0) avatarHandMount.remove(avatarHandMount.children[0]);
+        while (avatarHandMount.children.length > 0) {
+          const ch = avatarHandMount.children[0];
+          avatarHandMount.remove(ch);
+          if (ch.geometry) ch.geometry.dispose();
+        }
       }
       const slot = inventorySlots[activeSlot];
       if (!slot || !slot.id) {
@@ -2129,10 +2487,13 @@
     const QUESTS = [
       { id: 'wood', title: '1. Mountain forester · Чӯббури кӯҳистон', desc: 'Mine wood or craft wooden planks', progress: 0, goal: 3, done: false, xp: 60, rewardId: BLOCKS.TORCH, rewardCount: 4, rewardBlock: true },
       { id: 'miner', title: '2. Miner of Badakhshan · Кӯҳкани Бадахшон', desc: 'Mine stone, coal, iron, lapis, or ruby blocks', progress: 0, goal: 4, done: false, xp: 90, rewardId: ITEMS.IRON_PICKAXE, rewardCount: 1, rewardBlock: false },
-      { id: 'baker', title: '3. Baker of the Pamirs · Нонпази Помир', desc: 'Use a Tandoor oven or eat warm Tajik bread', progress: 0, goal: 1, done: false, xp: 80, rewardId: ITEMS.SAMBUSA, rewardCount: 2, rewardBlock: false },
-      { id: 'rider', title: '4. Rider of the Roof of the World · Савора', desc: 'Mount a Karabair Horse or Pamir Yak with Right Click', progress: 0, goal: 1, done: false, xp: 100, rewardId: ITEMS.CHAPAN_COAT, rewardCount: 1, rewardBlock: false },
-      { id: 'trader', title: '5. Merchant of the Silk Road · Тоҷир', desc: 'Trade with the Silk Road Trader or open a Sanduq Chest', progress: 0, goal: 1, done: false, xp: 120, rewardId: ITEMS.OSHI_PALOV, rewardCount: 2, rewardBlock: false },
-      { id: 'music', title: '6. Master of Shashmaqom · Устоди Шашмақом', desc: 'Play a melody on the traditional Tajik Dutar or Rubab', progress: 0, goal: 1, done: false, xp: 150, rewardId: ITEMS.RUBY_GEM, rewardCount: 2, rewardBlock: false }
+      { id: 'builder', title: '3. Pamiri Architect · Меъмори Помир', desc: 'Place 6 building blocks, carpets, or doors', progress: 0, goal: 6, done: false, xp: 80, rewardId: BLOCKS.WOODEN_DOOR, rewardCount: 2, rewardBlock: true },
+      { id: 'baker', title: '4. Baker of the Pamirs · Нонпази Помир', desc: 'Use a Tandoor oven or eat warm Tajik bread', progress: 0, goal: 1, done: false, xp: 80, rewardId: ITEMS.SAMBUSA, rewardCount: 2, rewardBlock: false },
+      { id: 'farmer', title: '5. Zeravshan Cultivator · Деҳқони Зарафшон', desc: 'Till farmland with a hoe or plant wheat seeds', progress: 0, goal: 2, done: false, xp: 85, rewardId: ITEMS.WHEAT_SEEDS, rewardCount: 4, rewardBlock: false },
+      { id: 'angler', title: '6. Vakhsh River Angler · Моҳигири Вахш', desc: 'Cast your fishing rod at water to catch Mountain Trout', progress: 0, goal: 1, done: false, xp: 95, rewardId: ITEMS.COOKED_TROUT, rewardCount: 2, rewardBlock: false },
+      { id: 'rider', title: '7. Rider of the Roof of the World · Савора', desc: 'Mount a Karabair Horse or Pamir Yak with Right Click', progress: 0, goal: 1, done: false, xp: 100, rewardId: ITEMS.CHAPAN_COAT, rewardCount: 1, rewardBlock: false },
+      { id: 'trader', title: '8. Merchant of the Silk Road · Тоҷир', desc: 'Trade with the Silk Road Trader or open a Sanduq Chest', progress: 0, goal: 1, done: false, xp: 120, rewardId: ITEMS.OSHI_PALOV, rewardCount: 2, rewardBlock: false },
+      { id: 'music', title: '9. Master of Shashmaqom · Устоди Шашмақом', desc: 'Play a melody on the traditional Tajik Dutar or Rubab', progress: 0, goal: 1, done: false, xp: 150, rewardId: ITEMS.RUBY_GEM, rewardCount: 2, rewardBlock: false }
     ];
 
     function addPlayerXP(amt) {
@@ -2174,11 +2535,13 @@
       if (!open) {
         tryExitPointerLock();
         isLocked = false;
+        notifyGameplayStop();
         qm.style.display = 'block';
         document.getElementById('click-blocker').style.display = 'none';
         renderQuestsModal();
       } else {
         isLocked = true;
+        notifyGameplayStart();
         document.getElementById('click-blocker').style.display = 'none';
         tryRequestPointerLock();
       }
@@ -2201,7 +2564,11 @@
       });
     }
 
-    // Gravity-affected Voxel Physics (Sand & Gravel fall into empty/water space below)
+    // Gravity-affected Voxel Physics (Animated Falling Sand & Gravel) + Growing Crops
+    const fallingBlocks = [];
+    const fallingBlockKeys = new Set();
+    const growingCrops = new Map();
+
     function applyGravityBlocksAround(wx, wz) {
       let changed = false;
       for (let dx = -1; dx <= 1; dx++) {
@@ -2210,17 +2577,19 @@
           for (let y = 2; y < CHUNK_HEIGHT - 2; y++) {
             const bId = getVoxelWorld(cx, y, cz);
             if (bId === BLOCKS.SAND || bId === BLOCKS.GRAVEL) {
-              let targetY = y;
-              while (targetY > 1) {
-                const below = getVoxelWorld(cx, targetY - 1, cz);
-                if (below === BLOCKS.AIR || below === BLOCKS.WATER) targetY--;
-                else break;
-              }
-              if (targetY < y) {
+              const below = getVoxelWorld(cx, y - 1, cz);
+              const kBelow = voxelKey(cx, y - 1, cz);
+              if (below === BLOCKS.AIR || below === BLOCKS.WATER || fallingBlockKeys.has(kBelow)) {
+                const k = voxelKey(cx, y, cz);
                 forceVoxelWorld(cx, y, cz, BLOCKS.AIR);
-                modifiedBlocks[voxelKey(cx, y, cz)] = BLOCKS.AIR;
-                forceVoxelWorld(cx, targetY, cz, bId);
-                modifiedBlocks[voxelKey(cx, targetY, cz)] = bId;
+                modifiedBlocks[k] = BLOCKS.AIR;
+                const tile = (BLOCK_DEFS[bId] || {}).side !== undefined ? BLOCK_DEFS[bId].side : 7;
+                const mesh = new THREE.Mesh(createTexturedBoxGeo(1, 1, 1, tile), entityAtlasMaterial);
+                mesh.position.set(cx + 0.5, y + 0.5, cz + 0.5);
+                mesh.castShadow = true;
+                scene.add(mesh);
+                fallingBlockKeys.add(k);
+                fallingBlocks.push({ mesh, bId, x: cx, y: y, z: cz, vy: 0, startKey: k });
                 changed = true;
               }
             }
@@ -2246,6 +2615,14 @@
       document.getElementById('quests-modal').style.display = 'none';
     }
 
+    let craftFilterOnlyAvailable = false;
+    window.toggleCraftFilter = function() {
+      craftFilterOnlyAvailable = !craftFilterOnlyAvailable;
+      const btn = document.getElementById('craft-filter-btn');
+      if (btn) btn.innerText = craftFilterOnlyAvailable ? 'Craftable only' : 'All recipes';
+      renderCraftingRecipes();
+    };
+
     window.toggleInventory = function(station = 'crafting_table') {
       const modal = document.getElementById('inventory-modal');
       const open = modal.style.display === 'block';
@@ -2255,12 +2632,14 @@
         document.getElementById('craft-header').innerText = station === 'tandoor' ? 'Tandoor Bread Oven (Танӯр)' : 'Artisan Crafting Station';
         tryExitPointerLock();
         isLocked = false;
+        notifyGameplayStop();
         modal.style.display = 'block';
         document.getElementById('click-blocker').style.display = 'none';
         renderInventoryGrid();
         renderCraftingRecipes();
       } else {
         isLocked = true;
+        notifyGameplayStart();
         document.getElementById('click-blocker').style.display = 'none';
         tryRequestPointerLock();
       }
@@ -2295,6 +2674,7 @@
     function renderCraftingRecipes() {
       const list = document.getElementById('crafting-list');
       list.innerHTML = '';
+      const entries = [];
       RECIPES.forEach((rec, rIdx) => {
         if (rec.station !== 'any' && currentStation !== 'crafting_table' && rec.station !== currentStation) return;
         const outDef = rec.is_block ? BLOCK_DEFS[rec.id] : ITEM_DEFS[rec.id];
@@ -2302,25 +2682,49 @@
         const imgSrc = tileSprites[outTile] || '';
 
         let canCraft = gameMode === 'creative';
-        if (!canCraft) {
-          canCraft = true;
-          for (const [reqIdStr, reqAmt] of Object.entries(rec.req)) {
-            const reqId = Number(reqIdStr);
-            if (rec.altWood && reqId === BLOCKS.WOOD_JUNIPER) {
-              const totalWood = countItemInInv(BLOCKS.WOOD_JUNIPER) + countItemInInv(BLOCKS.WOOD_POPLAR) + countItemInInv(BLOCKS.WOOD_WALNUT) + countItemInInv(BLOCKS.WOOD_WILLOW);
-              if (totalWood < reqAmt) canCraft = false;
-            } else if (countItemInInv(reqId) < reqAmt) {
-              canCraft = false;
-            }
+        let allOk = true;
+        const ings = [];
+        for (const [reqIdStr, reqAmt] of Object.entries(rec.req)) {
+          const reqId = Number(reqIdStr);
+          let ingName = '';
+          let have = 0;
+          if (rec.altWood && reqId === BLOCKS.WOOD_JUNIPER) {
+            ingName = 'Any Wood';
+            have = countItemInInv(BLOCKS.WOOD_JUNIPER) + countItemInInv(BLOCKS.WOOD_POPLAR) + countItemInInv(BLOCKS.WOOD_WALNUT) + countItemInInv(BLOCKS.WOOD_WILLOW);
+          } else {
+            const bDef = BLOCK_DEFS[reqId];
+            const iDef = ITEM_DEFS[reqId];
+            ingName = (bDef ? bDef.name : (iDef ? iDef.name : 'Item')).replace(/\s*\(.*?\)/g, '');
+            have = countItemInInv(reqId);
           }
+          const ok = (gameMode === 'creative') || (have >= reqAmt);
+          if (!ok) allOk = false;
+          ings.push({ name: ingName, have, need: reqAmt, ok });
         }
+        if (gameMode !== 'creative') canCraft = allOk;
+        if (craftFilterOnlyAvailable && !canCraft) return;
+        entries.push({ rec, rIdx, outDef, imgSrc, canCraft, ings });
+      });
 
+      entries.sort((a, b) => Number(b.canCraft) - Number(a.canCraft));
+      if (entries.length === 0) {
+        list.innerHTML = '<div class="panel-sub" style="padding:12px;">No craftable recipes match your current inventory.</div>';
+        return;
+      }
+
+      entries.forEach(({ rec, rIdx, outDef, imgSrc, canCraft, ings }) => {
+        const ingsHtml = ings.map(ing =>
+          `<span class="ing-pill ${ing.ok ? 'ing-ok' : 'ing-miss'}">${ing.name} ${ing.have}/${ing.need}</span>`
+        ).join('');
         const card = document.createElement('div');
         card.className = 'craft-card';
         card.innerHTML = `
           <div class="craft-card-left">
             ${imgSrc ? `<img src="${imgSrc}" alt="">` : ''}
-            <span>${outDef.name} (x${rec.count})</span>
+            <div class="craft-card-info">
+              <span>${outDef.name} (x${rec.count})</span>
+              <div class="craft-ings">${ingsHtml}</div>
+            </div>
           </div>
           <button class="craft-btn" ${canCraft ? '' : 'disabled'} onclick="executeCraft(${rIdx})">${rec.station === 'tandoor' ? 'Bake' : 'Craft'}</button>
         `;
@@ -2349,7 +2753,7 @@
       playSound(240, 320, 0.1, 'triangle', 0.2);
       renderInventoryGrid();
       renderCraftingRecipes();
-      saveAllGameState();
+      saveAllGameState(true);
     };
 
     window.toggleMap = function() {
@@ -2359,11 +2763,13 @@
       if (!open) {
         tryExitPointerLock();
         isLocked = false;
+        notifyGameplayStop();
         m.style.display = 'block';
         document.getElementById('click-blocker').style.display = 'none';
         renderWorldMap();
       } else {
         isLocked = true;
+        notifyGameplayStart();
         document.getElementById('click-blocker').style.display = 'none';
         tryRequestPointerLock();
       }
@@ -2418,6 +2824,7 @@
       }
       closeAllModals();
       isLocked = true;
+      notifyGameplayStart();
       document.getElementById('click-blocker').style.display = 'none';
       tryRequestPointerLock();
       showBanner(`Fast traveled to ${label}`);
@@ -2430,11 +2837,13 @@
       if (!open) {
         tryExitPointerLock();
         isLocked = false;
+        notifyGameplayStop();
         s.style.display = 'block';
         document.getElementById('click-blocker').style.display = 'none';
         document.getElementById('input-seed').value = WORLD_SEED;
       } else {
         isLocked = true;
+        notifyGameplayStart();
         document.getElementById('click-blocker').style.display = 'none';
         tryRequestPointerLock();
       }
@@ -2443,11 +2852,13 @@
     window.setGameMode = function(m) {
       gameMode = m;
       document.getElementById('val-mode').innerText = m.charAt(0).toUpperCase() + m.slice(1);
+      saveAllGameState(true);
       showBanner(`Game mode set to ${m}`);
     };
     window.setSeason = function(s) {
       gameSeason = s;
       document.getElementById('val-season').innerText = s;
+      saveAllGameState(true);
       showBanner(`Season changed to ${s}`);
     };
     window.cycleWeather = function() {
@@ -2465,48 +2876,82 @@
       WORLD_SEED = /^\d+$/.test(txt) ? parseInt(txt, 10) : txt.split('').reduce((a,b)=>a+b.charCodeAt(0), 1991);
       localStorage.setItem(SAVE_KEY_SEED, WORLD_SEED);
       localStorage.removeItem(SAVE_KEY_MODS);
+      localStorage.removeItem(SAVE_KEY_STATE);
       location.reload();
     };
-    window.saveAllGameState = function() {
+    window.saveAllGameState = function(silent = false) {
       localStorage.setItem(SAVE_KEY_MODS, JSON.stringify(modifiedBlocks));
       localStorage.setItem(SAVE_KEY_INV, JSON.stringify(inventorySlots));
-      showBanner("World and inventory saved");
+      const statePayload = {
+        pos: [player.pos.x, player.pos.y, player.pos.z],
+        yaw: player.yaw,
+        pitch: player.pitch,
+        spawn: [player.spawn.x, player.spawn.y, player.spawn.z],
+        health: player.health,
+        hunger: player.hunger,
+        stamina: player.stamina,
+        temp: player.temp,
+        playerXP,
+        playerLevel,
+        quests: QUESTS.map(q => ({ id: q.id, progress: q.progress, done: q.done })),
+        lootedChests: Array.from(lootedChests),
+        discoveredBiomes: Array.from(discoveredBiomes),
+        gameHours,
+        gameSeason,
+        currentWeather,
+        gameMode,
+        langIdx,
+        audioMuted,
+        autoJumpEnabled
+      };
+      localStorage.setItem(SAVE_KEY_STATE, JSON.stringify(statePayload));
+      if (!silent) showBanner("World and inventory saved");
     };
     window.resetWorldSave = function() {
       localStorage.removeItem(SAVE_KEY_MODS);
       localStorage.removeItem(SAVE_KEY_INV);
+      localStorage.removeItem(SAVE_KEY_STATE);
       location.reload();
     };
 
     // Full Trilingual Localization Switcher (EN / TG / RU)
     const LANGS = ['en', 'tg', 'ru'];
     let langIdx = 0;
-    window.toggleLanguage = function() {
-      langIdx = (langIdx + 1) % LANGS.length;
-      const l = LANGS[langIdx];
-      const dict = {
-        en: {
-          title: "TajikCraft · Land of Mountains",
-          biome: "Biome", alt: "Elevation", season: "Season & time", weather: "Weather", mode: "Mode & frame rate",
-          langBtn: "English (EN)",
-          health: "Health · Саломатӣ", hunger: "Hunger · Гуруснагӣ", stamina: "Stamina · Қувват",
-          mapBtn: "<span>Map</span> <kbd>M</kbd>", craftBtn: "<span>Backpack</span> <kbd>Tab</kbd>", weatherBtn: "<span>Weather</span> <kbd>V</kbd>", settingsBtn: "<span>Settings</span> <kbd>P</kbd>"
-        },
-        tg: {
-          title: "ТоҷикКрафт · Сарзамини кӯҳҳо",
-          biome: "Минтақа", alt: "Баландӣ", season: "Фасл ва вақт", weather: "Обу ҳаво", mode: "Реҷа ва суръат",
-          langBtn: "Тоҷикӣ (TG)",
-          health: "Саломатӣ", hunger: "Гуруснагӣ", stamina: "Қувват",
-          mapBtn: "<span>Харита</span> <kbd>M</kbd>", craftBtn: "<span>Ҳунар</span> <kbd>Tab</kbd>", weatherBtn: "<span>Ҳаво</span> <kbd>V</kbd>", settingsBtn: "<span>Танзимот</span> <kbd>P</kbd>"
-        },
-        ru: {
-          title: "ТаджикКрафт · Страна гор",
-          biome: "Биом", alt: "Высота", season: "Сезон и время", weather: "Погода", mode: "Режим и кадры",
-          langBtn: "Русский (RU)",
-          health: "Здоровье", hunger: "Голод", stamina: "Выносливость",
-          mapBtn: "<span>Карта</span> <kbd>M</kbd>", craftBtn: "<span>Рюкзак</span> <kbd>Tab</kbd>", weatherBtn: "<span>Погода</span> <kbd>V</kbd>", settingsBtn: "<span>Настройки</span> <kbd>P</kbd>"
-        }
-      }[l];
+    const LANG_DICTS = {
+      en: {
+        title: "TajikCraft · Land of Mountains",
+        biome: "Biome", alt: "Elevation", season: "Season & time", weather: "Weather", mode: "Mode & frame rate",
+        langBtn: "English (EN)",
+        health: "Health · Саломатӣ", hunger: "Hunger · Гуруснагӣ", stamina: "Stamina · Қувват",
+        questsBtn: "<span>Quests</span> <kbd>J</kbd>",
+        mapBtn: "<span>Map</span> <kbd>M</kbd>", craftBtn: "<span>Backpack</span> <kbd>Tab</kbd>", weatherBtn: "<span>Weather</span> <kbd>V</kbd>",
+        touchBtn: "<span>Touch</span>", settingsBtn: "<span>Settings</span> <kbd>P</kbd>",
+        audioOn: "Sound", audioOff: "Muted"
+      },
+      tg: {
+        title: "ТоҷикКрафт · Сарзамини кӯҳҳо",
+        biome: "Минтақа", alt: "Баландӣ", season: "Фасл ва вақт", weather: "Обу ҳаво", mode: "Реҷа ва суръат",
+        langBtn: "Тоҷикӣ (TG)",
+        health: "Саломатӣ", hunger: "Гуруснагӣ", stamina: "Қувват",
+        questsBtn: "<span>Вазифа</span> <kbd>J</kbd>",
+        mapBtn: "<span>Харита</span> <kbd>M</kbd>", craftBtn: "<span>Ҳунар</span> <kbd>Tab</kbd>", weatherBtn: "<span>Ҳаво</span> <kbd>V</kbd>",
+        touchBtn: "<span>Ламс</span>", settingsBtn: "<span>Танзимот</span> <kbd>P</kbd>",
+        audioOn: "Садо", audioOff: "Хомӯш"
+      },
+      ru: {
+        title: "ТаджикКрафт · Страна гор",
+        biome: "Биом", alt: "Высота", season: "Сезон и время", weather: "Погода", mode: "Режим и кадры",
+        langBtn: "Русский (RU)",
+        health: "Здоровье", hunger: "Голод", stamina: "Выносливость",
+        questsBtn: "<span>Квесты</span> <kbd>J</kbd>",
+        mapBtn: "<span>Карта</span> <kbd>M</kbd>", craftBtn: "<span>Рюкзак</span> <kbd>Tab</kbd>", weatherBtn: "<span>Погода</span> <kbd>V</kbd>",
+        touchBtn: "<span>Сенсор</span>", settingsBtn: "<span>Настройки</span> <kbd>P</kbd>",
+        audioOn: "Звук", audioOff: "Тихо"
+      }
+    };
+
+    function applyLanguageUI() {
+      const dict = LANG_DICTS[LANGS[langIdx]] || LANG_DICTS.en;
       document.getElementById('ui-title').innerText = dict.title;
       document.getElementById('ui-biome-lbl').innerText = dict.biome;
       document.getElementById('ui-altitude-lbl').innerText = dict.alt;
@@ -2517,19 +2962,31 @@
       document.getElementById('lbl-health-bar').innerText = dict.health;
       document.getElementById('lbl-hunger-bar').innerText = dict.hunger;
       document.getElementById('lbl-stamina-bar').innerText = dict.stamina;
+      document.getElementById('btn-top-quests').innerHTML = dict.questsBtn;
       document.getElementById('btn-top-map').innerHTML = dict.mapBtn;
       document.getElementById('btn-top-craft').innerHTML = dict.craftBtn;
       document.getElementById('btn-top-weather').innerHTML = dict.weatherBtn;
+      document.getElementById('btn-top-touch').innerHTML = dict.touchBtn;
       document.getElementById('btn-top-settings').innerHTML = dict.settingsBtn;
+      const topAudio = document.getElementById('btn-top-audio');
+      if (topAudio) topAudio.innerHTML = `<span>${audioMuted ? dict.audioOff : dict.audioOn}</span>`;
+      return dict;
+    }
+
+    window.toggleLanguage = function() {
+      langIdx = (langIdx + 1) % LANGS.length;
+      const dict = applyLanguageUI();
+      saveAllGameState(true);
       showBanner(`Language: ${dict.langBtn}`);
     };
 
     window.respawnPlayer = function() {
       player.pos.copy(player.spawn);
       player.vel.set(0, 0, 0);
-      player.health = 100; player.hunger = 100; player.stamina = 100; player.temp = 36.6;
+      player.health = 100; player.hunger = 100; player.stamina = 100; player.oxygen = 100; player.temp = 36.6;
       document.getElementById('death-modal').style.display = 'none';
       isLocked = true;
+      notifyGameplayStart();
       document.getElementById('click-blocker').style.display = 'none';
       tryRequestPointerLock();
     };
@@ -2547,6 +3004,7 @@
     // --- INPUTS & INTERACTION ---
     const keys = {};
     window.addEventListener('keydown', e => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
       keys[e.code] = true;
       if (e.code.startsWith('Digit')) {
         const d = parseInt(e.code.replace('Digit', ''), 10) - 1;
@@ -2570,9 +3028,11 @@
         if (anyModalOpen) {
           closeAllModals();
           isLocked = true;
+          notifyGameplayStart();
           document.getElementById('click-blocker').style.display = 'none';
         } else if (isLocked) {
           isLocked = false;
+          notifyGameplayStop();
           document.getElementById('click-blocker').style.display = 'flex';
         }
       }
@@ -2593,20 +3053,30 @@
     document.getElementById('start-btn').addEventListener('click', () => {
       initAudio();
       isLocked = true;
+      notifyGameplayStart();
       document.getElementById('click-blocker').style.display = 'none';
       tryRequestPointerLock();
+    });
+
+    renderer.domElement.addEventListener('click', () => {
+      if (isLocked && !document.pointerLockElement && !isMobileDevice && document.getElementById('touch-controls').style.display !== 'block') {
+        tryRequestPointerLock();
+      }
     });
 
     document.addEventListener('pointerlockchange', () => {
       if (document.pointerLockElement === document.body) {
         hadPointerLock = true;
         isLocked = true;
+        notifyGameplayStart();
         document.getElementById('click-blocker').style.display = 'none';
       } else if (hadPointerLock) {
         hadPointerLock = false;
         isLocked = false;
+        notifyGameplayStop();
         const anyModalOpen = document.getElementById('inventory-modal').style.display === 'block' ||
                              document.getElementById('map-modal').style.display === 'block' ||
+                             document.getElementById('quests-modal').style.display === 'block' ||
                              document.getElementById('settings-modal').style.display === 'block' ||
                              document.getElementById('death-modal').style.display === 'flex';
         document.getElementById('click-blocker').style.display = anyModalOpen ? 'none' : 'flex';
@@ -2650,6 +3120,9 @@
       const dropIsBlock = !def.dropItem;
       spawnBreakParticles(bx, by, bz, bId);
       spawnDroppedItem(bx, by, bz, dropId, 1, dropIsBlock);
+      if (bId === BLOCKS.WHEAT) {
+        spawnDroppedItem(bx, by, bz, ITEMS.WHEAT_SEEDS, 1, false);
+      }
       addPlayerXP(8);
 
       if ([BLOCKS.WOOD_JUNIPER, BLOCKS.WOOD_POPLAR, BLOCKS.WOOD_WALNUT, BLOCKS.WOOD_WILLOW, BLOCKS.PLANKS].includes(bId)) {
@@ -2660,11 +3133,12 @@
       }
 
       const k = voxelKey(bx, by, bz);
+      growingCrops.delete(k);
       modifiedBlocks[k] = BLOCKS.AIR;
       forceVoxelWorld(bx, by, bz, BLOCKS.AIR);
       applyGravityBlocksAround(bx, bz);
       rebuildChunkAndNeighbors(bx, bz);
-      saveAllGameState();
+      saveAllGameState(true);
     }
 
     function performPrimaryAction() {
@@ -2687,6 +3161,8 @@
           const ay = Math.floor(targetedAnimal.group.position.y);
           const az = Math.floor(targetedAnimal.group.position.z);
           scene.remove(targetedAnimal.group);
+          targetedAnimal.group.traverse(c => { if (c.geometry) c.geometry.dispose(); });
+          if (targetedAnimal.hurtMats) targetedAnimal.hurtMats.forEach(m => m.dispose());
           animals.splice(animals.indexOf(targetedAnimal), 1);
           spawnDroppedItem(ax, ay, az, ITEMS.RAW_MEAT, 2, false);
           spawnDroppedItem(ax, ay, az, targetedAnimal.type === 'sheep' ? ITEMS.WOOL : ITEMS.LEATHER, 1, false);
@@ -2731,6 +3207,7 @@
             playSound(260, 340, 0.10);
             showBanner("Silk Road Trader shared warm Kok-Chai (bring Gold, Lapis, or Wool to trade)");
           }
+          saveAllGameState(true);
           return;
         }
         if (targetedAnimal.type === 'horse' || targetedAnimal.type === 'yak') {
@@ -2761,9 +3238,28 @@
       if (targetedBlock) {
         if (targetedBlock.id === BLOCKS.WORKBENCH) { toggleInventory('crafting_table'); return; }
         if (targetedBlock.id === BLOCKS.TANDOOR) { advanceQuest('baker', 1); toggleInventory('tandoor'); return; }
+        if (targetedBlock.id === BLOCKS.WOODEN_DOOR || targetedBlock.id === BLOCKS.WOODEN_DOOR_OPEN) {
+          const nextId = (targetedBlock.id === BLOCKS.WOODEN_DOOR) ? BLOCKS.WOODEN_DOOR_OPEN : BLOCKS.WOODEN_DOOR;
+          const toggleAt = (dx, dy, dz) => {
+            const k = voxelKey(dx, dy, dz);
+            modifiedBlocks[k] = nextId;
+            forceVoxelWorld(dx, dy, dz, nextId);
+          };
+          toggleAt(targetedBlock.x, targetedBlock.y, targetedBlock.z);
+          if (getVoxelWorld(targetedBlock.x, targetedBlock.y + 1, targetedBlock.z) === targetedBlock.id) {
+            toggleAt(targetedBlock.x, targetedBlock.y + 1, targetedBlock.z);
+          } else if (getVoxelWorld(targetedBlock.x, targetedBlock.y - 1, targetedBlock.z) === targetedBlock.id) {
+            toggleAt(targetedBlock.x, targetedBlock.y - 1, targetedBlock.z);
+          }
+          playSound(190, 130, 0.08, 'square', 0.14);
+          rebuildChunkAndNeighbors(targetedBlock.x, targetedBlock.z);
+          saveAllGameState(true);
+          return;
+        }
         if (targetedBlock.id === BLOCKS.BED) {
           gameHours = 7.5; player.health = 100;
           player.spawn.set(targetedBlock.x + 0.5, targetedBlock.y + 1.001, targetedBlock.z + 0.5);
+          saveAllGameState(true);
           showBanner("Rested in Tochak Bed — morning arrived and spawn set");
           return;
         }
@@ -2781,37 +3277,64 @@
             addItemToInventory(ITEMS.DRIED_APRICOTS, 1, false);
             showBanner("Collected trail rations from Sanduq Chest");
           }
+          saveAllGameState(true);
           return;
         }
       }
 
       if (slot && !slot.is_block && slot.id) {
         const it = ITEM_DEFS[slot.id] || {};
-        if (it.is_instrument) { advanceQuest('music', 1); playDutarStrum(); return; }
+        if (it.is_instrument) { advanceQuest('music', 1); playDutarStrum(); saveAllGameState(true); return; }
         if (it.is_hoe && targetedBlock && [BLOCKS.GRASS, BLOCKS.DIRT, BLOCKS.LOESS_SOIL, BLOCKS.SNOW_GRASS].includes(targetedBlock.id)) {
           const k = voxelKey(targetedBlock.x, targetedBlock.y, targetedBlock.z);
           modifiedBlocks[k] = BLOCKS.FARMLAND;
           forceVoxelWorld(targetedBlock.x, targetedBlock.y, targetedBlock.z, BLOCKS.FARMLAND);
           rebuildChunkAndNeighbors(targetedBlock.x, targetedBlock.z);
           playSound(120, 90, 0.08);
+          advanceQuest('farmer', 1);
+          saveAllGameState(true);
           showBanner("Tilled Farmland (Замини кишт)");
           return;
         }
         if (it.is_seed && targetedBlock && targetedBlock.id === BLOCKS.FARMLAND) {
-          const crop = slot.id === ITEMS.WHEAT_SEEDS ? BLOCKS.WHEAT : BLOCKS.COTTON;
+          const crop = slot.id === ITEMS.WHEAT_SEEDS ? BLOCKS.WHEAT_SPROUT : BLOCKS.COTTON;
           const k = voxelKey(targetedBlock.x, targetedBlock.y + 1, targetedBlock.z);
           modifiedBlocks[k] = crop;
           forceVoxelWorld(targetedBlock.x, targetedBlock.y + 1, targetedBlock.z, crop);
+          if (crop === BLOCKS.WHEAT_SPROUT) {
+            growingCrops.set(k, { x: targetedBlock.x, y: targetedBlock.y + 1, z: targetedBlock.z, timer: 0 });
+          }
           rebuildChunkAndNeighbors(targetedBlock.x, targetedBlock.z);
           slot.count--; if (slot.count <= 0) inventorySlots[activeSlot] = { id: 0, count: 0, is_block: false };
+          advanceQuest('farmer', 1);
           renderHotbar();
+          saveAllGameState(true);
           return;
         }
-        if (slot.id === ITEMS.FISHING_ROD && player.inWater) {
-          addItemToInventory(ITEMS.RAW_TROUT, 1, false);
-          playSound(300, 500, 0.15);
-          showBanner("Caught a Mountain Trout (Гулмоҳӣ)");
-          return;
+        if (slot.id === ITEMS.FISHING_ROD) {
+          let fishPoint = player.inWater ? player.pos.clone() : null;
+          if (!fishPoint) {
+            const lookDir = new THREE.Vector3();
+            camera.getWorldDirection(lookDir);
+            for (let d = 1.0; d <= 5.0; d += 0.35) {
+              const rx = camera.position.x + lookDir.x * d;
+              const ry = camera.position.y + lookDir.y * d;
+              const rz = camera.position.z + lookDir.z * d;
+              if (getVoxelWorld(Math.floor(rx), Math.floor(ry), Math.floor(rz)) === BLOCKS.WATER) {
+                fishPoint = new THREE.Vector3(rx, Math.floor(ry) + 0.9, rz);
+                break;
+              }
+            }
+          }
+          if (fishPoint) {
+            spawnSplashParticles(fishPoint.x, fishPoint.y, fishPoint.z);
+            addItemToInventory(ITEMS.RAW_TROUT, 1, false);
+            advanceQuest('angler', 1);
+            playSound(300, 500, 0.15);
+            showBanner("Caught a Mountain Trout (Гулмоҳӣ)");
+            saveAllGameState(true);
+            return;
+          }
         }
         if (it.is_food) {
           player.hunger = Math.min(100, player.hunger + it.heal);
@@ -2819,9 +3342,13 @@
           player.temp = Math.min(37.5, player.temp + it.warm * 0.3);
           if ([ITEMS.NON_BREAD, ITEMS.FATIR, ITEMS.SAMBUSA].includes(slot.id)) advanceQuest('baker', 1);
           slot.count--; if (slot.count <= 0) inventorySlots[activeSlot] = { id: 0, count: 0, is_block: false };
-          playSound(280, 340, 0.1);
+          eatAnimTimer = 0.35;
+          spawnEatParticles();
+          playSound(280, 340, 0.08, 'triangle', 0.16);
+          setTimeout(() => playSound(240, 310, 0.07, 'triangle', 0.14), 110);
           showBanner(`Ate ${it.name} (+${it.heal} Hunger)`);
           renderHotbar();
+          saveAllGameState(true);
           return;
         }
       }
@@ -2837,11 +3364,12 @@
           if (gameMode !== 'creative') {
             slot.count--; if (slot.count <= 0) inventorySlots[activeSlot] = { id: 0, count: 0, is_block: false };
           }
+          advanceQuest('builder', 1);
           playSound(210, 140, 0.08);
           applyGravityBlocksAround(px, pz);
           rebuildChunkAndNeighbors(px, pz);
           renderHotbar();
-          saveAllGameState();
+          saveAllGameState(true);
         }
       }
     }
@@ -2915,6 +3443,18 @@
       return getTerrainElevation(ix, iz) + 1.001;
     }
 
+    function findGroundBelowY(wx, startY, wz) {
+      const ix = Math.floor(wx), iz = Math.floor(wz);
+      const maxY = Math.max(1, Math.min(CHUNK_HEIGHT - 2, Math.floor(startY)));
+      for (let y = maxY; y >= 1; y--) {
+        if (isSolidAt(ix, y, iz)) return y + 1.001;
+      }
+      return 1.001;
+    }
+
+    let gameHours = 8.75, autoWeatherTimer = 95, autoSaveTimer = 30.0;
+    const discoveredBiomes = new Set();
+
     // --- INITIALIZE SPAWN ---
     updateStreamingChunks(true);
     const spawnX = 7.5, spawnZ = 16.5;
@@ -2925,6 +3465,67 @@
     player.yaw = 0;      // Facing North (-Z) directly toward the Pamiri Chorxona & Hisor Fortress
     player.pitch = 0.04;
     campLight.position.set(7.5, initY + 2.5, 11.5);
+
+    // Restore saved player state, quests, settings & environment
+    try {
+      const savedState = JSON.parse(localStorage.getItem(SAVE_KEY_STATE) || 'null');
+      if (savedState) {
+        if (Array.isArray(savedState.pos) && savedState.pos.length === 3) {
+          player.pos.set(savedState.pos[0], savedState.pos[1], savedState.pos[2]);
+          updateStreamingChunks(true);
+          if (checkHorizontalAABB(player.pos)) {
+            player.pos.y = findGroundBelowY(player.pos.x, player.pos.y + 1.5, player.pos.z);
+          }
+          player.fallStartY = player.pos.y;
+        }
+        if (typeof savedState.yaw === 'number') player.yaw = savedState.yaw;
+        if (typeof savedState.pitch === 'number') player.pitch = savedState.pitch;
+        if (Array.isArray(savedState.spawn) && savedState.spawn.length === 3) {
+          player.spawn.set(savedState.spawn[0], savedState.spawn[1], savedState.spawn[2]);
+        }
+        if (typeof savedState.health === 'number') player.health = Math.max(10, Math.min(100, savedState.health));
+        if (typeof savedState.hunger === 'number') player.hunger = Math.max(0, Math.min(100, savedState.hunger));
+        if (typeof savedState.stamina === 'number') player.stamina = Math.max(0, Math.min(100, savedState.stamina));
+        if (typeof savedState.temp === 'number') player.temp = savedState.temp;
+        if (typeof savedState.playerXP === 'number') playerXP = savedState.playerXP;
+        if (typeof savedState.playerLevel === 'number') playerLevel = savedState.playerLevel;
+        if (Array.isArray(savedState.quests)) {
+          savedState.quests.forEach(sq => {
+            const q = QUESTS.find(item => item.id === sq.id);
+            if (q) { q.progress = sq.progress || 0; q.done = Boolean(sq.done); }
+          });
+        }
+        if (Array.isArray(savedState.lootedChests)) savedState.lootedChests.forEach(ck => lootedChests.add(ck));
+        if (Array.isArray(savedState.discoveredBiomes)) savedState.discoveredBiomes.forEach(b => discoveredBiomes.add(b));
+        if (typeof savedState.gameHours === 'number') gameHours = savedState.gameHours;
+        if (typeof savedState.gameSeason === 'string') {
+          gameSeason = savedState.gameSeason;
+          document.getElementById('val-season').innerText = gameSeason;
+          document.getElementById('opt-season').value = gameSeason;
+        }
+        if (typeof savedState.gameMode === 'string') {
+          gameMode = savedState.gameMode;
+          document.getElementById('val-mode').innerText = gameMode.charAt(0).toUpperCase() + gameMode.slice(1);
+          document.getElementById('opt-gamemode').value = gameMode;
+        }
+        if (typeof savedState.currentWeather === 'string') {
+          currentWeather = savedState.currentWeather;
+          const labels = { clear: 'Clear alpine sky', rain: 'Alpine rain', snowstorm: 'Pamir blizzard', fog: 'Mountain mist' };
+          document.getElementById('val-weather').innerText = labels[currentWeather] || labels.clear;
+          weatherParticles.visible = (currentWeather === 'rain' || currentWeather === 'snowstorm');
+          weatherMat.color.setHex(currentWeather === 'rain' ? 0x64b5f6 : 0xffffff);
+          weatherMat.size = currentWeather === 'rain' ? 0.16 : 0.30;
+        }
+        if (typeof savedState.audioMuted === 'boolean') audioMuted = savedState.audioMuted;
+        if (typeof savedState.autoJumpEnabled === 'boolean') autoJumpEnabled = savedState.autoJumpEnabled;
+        if (typeof savedState.langIdx === 'number') langIdx = savedState.langIdx % LANGS.length;
+        applyLanguageUI();
+        syncAudioButtons();
+        const ajBtn = document.getElementById('btn-autojump-set');
+        if (ajBtn) ajBtn.innerText = autoJumpEnabled ? 'On' : 'Off';
+        addPlayerXP(0);
+      }
+    } catch (e) {}
 
     // Spawn authentic Tajik wildlife, rideable Karabair Horse, and Silk Road Trader in the side meadows
     spawnAnimal('sheep', 3.5, findSafeSurfaceY(3, 12), 12.2);
@@ -2937,8 +3538,7 @@
     renderHotbar();
 
     // --- MAIN ANIMATION LOOP ---
-    let lastTime = performance.now(), frameCount = 0, fpsTime = 0, gameHours = 8.75, autoWeatherTimer = 95;
-    const discoveredBiomes = new Set();
+    let lastTime = performance.now(), frameCount = 0, fpsTime = 0;
 
     function animate() {
       requestAnimationFrame(animate);
@@ -2999,6 +3599,76 @@
       scene.fog.color.setRGB(skyR, skyG, skyB);
       scene.fog.density = currentWeather === 'fog' ? 0.032 : (currentWeather === 'snowstorm' ? 0.038 : 0.009);
 
+      // Drifting Procedural Voxel Clouds with Dawn/Dusk Tinting
+      for (const cs of cloudSlabs) {
+        cs.mesh.position.x += 1.2 * delta;
+        if (cs.mesh.position.x - player.pos.x > 96) cs.mesh.position.x -= 192;
+        if (cs.mesh.position.x - player.pos.x < -96) cs.mesh.position.x += 192;
+        if (cs.mesh.position.z - player.pos.z > 96) cs.mesh.position.z -= 192;
+        if (cs.mesh.position.z - player.pos.z < -96) cs.mesh.position.z += 192;
+      }
+      const duskWarmth = Math.max(0, 1 - Math.abs(dayFactor - 0.25) * 3.5) * 0.35;
+      cloudMat.color.setRGB(
+        Math.min(1, 0.25 + dayFactor * 0.75 + duskWarmth * 0.3),
+        Math.min(1, 0.25 + dayFactor * 0.72 + duskWarmth * 0.1),
+        Math.min(1, 0.32 + dayFactor * 0.68)
+      );
+
+      // Animated Falling Sand & Gravel Entities
+      for (let i = fallingBlocks.length - 1; i >= 0; i--) {
+        const fb = fallingBlocks[i];
+        fb.vy = Math.max(-24, fb.vy - 22 * delta);
+        fb.y += fb.vy * delta;
+        fb.mesh.position.y = fb.y + 0.5;
+        if (fb.y <= 1 || isSolidAt(fb.x, fb.y - 0.02, fb.z)) {
+          const floorY = Math.floor(fb.y);
+          const landY = Math.max(1, Math.min(CHUNK_HEIGHT - 2, isSolidAt(fb.x, floorY, fb.z) ? floorY + 1 : floorY));
+          forceVoxelWorld(fb.x, landY, fb.z, fb.bId);
+          modifiedBlocks[voxelKey(fb.x, landY, fb.z)] = fb.bId;
+          fallingBlockKeys.delete(fb.startKey);
+          scene.remove(fb.mesh);
+          fb.mesh.geometry.dispose();
+          fallingBlocks.splice(i, 1);
+          spawnBreakParticles(fb.x, landY, fb.z, fb.bId);
+          playSound(90, 50, 0.06, 'triangle', 0.12);
+          rebuildChunkAndNeighbors(fb.x, fb.z);
+        }
+      }
+
+      // Crop Growth Loop (Wheat Sprout -> Mature Wheat; 2x faster near water)
+      if (growingCrops.size > 0) {
+        for (const [ck, crop] of growingCrops.entries()) {
+          if (getVoxelWorld(crop.x, crop.y, crop.z) !== BLOCKS.WHEAT_SPROUT) {
+            growingCrops.delete(ck);
+            continue;
+          }
+          let nearWater = false;
+          for (let wxOff = -3; wxOff <= 3 && !nearWater; wxOff++) {
+            for (let wzOff = -3; wzOff <= 3; wzOff++) {
+              if (getVoxelWorld(crop.x + wxOff, crop.y - 1, crop.z + wzOff) === BLOCKS.WATER) {
+                nearWater = true; break;
+              }
+            }
+          }
+          crop.timer += delta;
+          if (crop.timer >= (nearWater ? 10.0 : 20.0)) {
+            modifiedBlocks[ck] = BLOCKS.WHEAT;
+            forceVoxelWorld(crop.x, crop.y, crop.z, BLOCKS.WHEAT);
+            growingCrops.delete(ck);
+            spawnCropSparkleParticles(crop.x, crop.y, crop.z);
+            rebuildChunkAndNeighbors(crop.x, crop.z);
+          }
+        }
+      }
+
+      // Periodic silent autosave
+      autoSaveTimer -= delta;
+      if (autoSaveTimer <= 0) {
+        autoSaveTimer = 30.0;
+        saveAllGameState(true);
+      }
+      if (dmgFxCooldown > 0) dmgFxCooldown -= delta;
+
       // Weather Particles Animation
       if (weatherParticles.visible) {
         weatherParticles.position.set(player.pos.x, player.pos.y - 5, player.pos.z);
@@ -3017,7 +3687,14 @@
         p.life -= delta;
         if (p.life <= 0) {
           scene.remove(p.mesh);
-          p.mesh.geometry.dispose();
+          if (!p.sharedGeo) {
+            if (p.batch) {
+              p.batch.count--;
+              if (p.batch.count <= 0 && p.mesh.geometry) p.mesh.geometry.dispose();
+            } else if (p.mesh.geometry) {
+              p.mesh.geometry.dispose();
+            }
+          }
           breakParticles.splice(i, 1);
         } else {
           if (!p.noGrav) p.vy -= 14 * delta;
@@ -3034,10 +3711,17 @@
         const d = droppedItems[i];
         d.age += delta;
         d.vy -= 16 * delta;
-        d.mesh.position.x += d.vx * delta;
+        const nextDX = d.mesh.position.x + d.vx * delta;
+        const nextDZ = d.mesh.position.z + d.vz * delta;
+        if (isSolidAt(nextDX, d.mesh.position.y, nextDZ)) {
+          d.vx *= -0.35;
+          d.vz *= -0.35;
+        } else {
+          d.mesh.position.x = nextDX;
+          d.mesh.position.z = nextDZ;
+        }
         d.mesh.position.y += d.vy * delta;
-        d.mesh.position.z += d.vz * delta;
-        const groundY = findSafeSurfaceY(d.mesh.position.x, d.mesh.position.z) + 0.18;
+        const groundY = findGroundBelowY(d.mesh.position.x, d.mesh.position.y + 0.5, d.mesh.position.z) + 0.16;
         if (d.mesh.position.y < groundY) {
           d.mesh.position.y = groundY;
           d.vy = Math.abs(d.vy) * 0.35;
@@ -3069,13 +3753,10 @@
               const b = getVoxelWorld(px + dx, py + dy, pz + dz);
               if (b === BLOCKS.TORCH || b === BLOCKS.TANDOOR) {
                 const isTandoor = (b === BLOCKS.TANDOOR);
-                const m = new THREE.Mesh(
-                  new THREE.BoxGeometry(isTandoor ? 0.14 : 0.08, isTandoor ? 0.14 : 0.08, isTandoor ? 0.14 : 0.08),
-                  new THREE.MeshBasicMaterial({ color: isTandoor ? 0xcfd8dc : 0xffb300 })
-                );
+                const m = new THREE.Mesh(isTandoor ? smokeGeo : emberGeo, isTandoor ? smokeMat : emberMat);
                 m.position.set(px + dx + 0.5 + (Math.random() - 0.5) * 0.15, py + dy + (isTandoor ? 1.05 : 0.72), pz + dz + 0.5 + (Math.random() - 0.5) * 0.15);
                 scene.add(m);
-                breakParticles.push({ mesh: m, vx: (Math.random() - 0.5) * 0.4, vy: isTandoor ? 2.2 : 1.4, vz: (Math.random() - 0.5) * 0.4, life: 0.42, noGrav: true });
+                breakParticles.push({ mesh: m, sharedGeo: true, vx: (Math.random() - 0.5) * 0.4, vy: isTandoor ? 2.2 : 1.4, vz: (Math.random() - 0.5) * 0.4, life: 0.42, noGrav: true });
               }
             }
           }
@@ -3104,7 +3785,12 @@
         }
         crackBoxMesh.position.set(targetedBlock.x + 0.5, targetedBlock.y + 0.5, targetedBlock.z + 0.5);
         crackBoxMesh.visible = true;
-        crackBoxMat.opacity = Math.min(0.85, miningProgress * 0.85);
+        const crackStage = Math.min(9, Math.floor(miningProgress * 10));
+        if (crackBoxMat.map !== crackTextures[crackStage]) {
+          crackBoxMat.map = crackTextures[crackStage];
+          crackBoxMat.needsUpdate = true;
+        }
+        crackBoxMat.opacity = 0.9;
         document.getElementById('mining-bar-wrap').style.display = 'block';
         document.getElementById('mining-bar-fill').style.width = `${Math.min(100, miningProgress * 100)}%`;
         if (miningProgress >= 1.0) {
@@ -3128,9 +3814,14 @@
         if (keys['ArrowDown']) player.pitch = Math.max(-1.48, player.pitch - lookSpeed * 0.8);
       }
 
-      // Player Water Check
+      // Player Water Check & Entry Splash
       const footBlock = getVoxelWorld(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.2), Math.floor(player.pos.z));
       player.inWater = (footBlock === BLOCKS.WATER);
+      if (!player.wasInWater && player.inWater && player.vel.y < -1.5) {
+        spawnSplashParticles(player.pos.x, Math.floor(player.pos.y + 0.2) + 0.9, player.pos.z);
+        playSound(240, 110, 0.16, 'sine', 0.22);
+      }
+      player.wasInWater = player.inWater;
 
       // Movement & AABB Collision
       player.crouch = Boolean(keys['ControlLeft'] || keys['ControlRight'] || keys['KeyC']);
@@ -3174,18 +3865,45 @@
         player.vel.y = Math.max(-28.0, player.vel.y - 22.0 * delta);
       }
 
-      // Axis-separated Horizontal AABB Resolution + Minecraft Sneak Edge-Guard
+      // Axis-separated Horizontal AABB Resolution + Auto-Jump / Stair Step-Up + Minecraft Sneak Edge-Guard
+      function tryHorizontalStep(axis, prevVal) {
+        if (checkHorizontalAABB(player.pos)) {
+          if (!player.crouch && player.onGround && !player.inWater && move.length() > 0) {
+            const stepTest = new THREE.Vector3(player.pos.x, player.pos.y + 1.05, player.pos.z);
+            if (!checkHorizontalAABB(stepTest) && !checkHeadSolid(stepTest)) {
+              let hitStair = false;
+              for (const cxOff of [-0.30, 0.30]) {
+                for (const czOff of [-0.30, 0.30]) {
+                  if (getVoxelWorld(Math.floor(player.pos.x + cxOff), Math.floor(player.pos.y + 0.3), Math.floor(player.pos.z + czOff)) === BLOCKS.WOODEN_STAIRS) {
+                    hitStair = true;
+                  }
+                }
+              }
+              if (hitStair || player.mountedAnimal) {
+                player.pos.y = Math.floor(player.pos.y) + 1.001;
+                player.fallStartY = player.pos.y;
+                return;
+              } else if (autoJumpEnabled) {
+                player.pos[axis] = prevVal;
+                player.vel.y = 7.6;
+                player.onGround = false;
+                return;
+              }
+            }
+          }
+          player.pos[axis] = prevVal;
+        } else if (player.crouch && player.onGround && !checkFootSolid(player.pos)) {
+          player.pos[axis] = prevVal;
+        }
+      }
+
       const prevX = player.pos.x;
       player.pos.x += player.vel.x * delta;
-      if (checkHorizontalAABB(player.pos) || (player.crouch && player.onGround && !checkFootSolid(player.pos))) {
-        player.pos.x = prevX;
-      }
+      tryHorizontalStep('x', prevX);
 
       const prevZ = player.pos.z;
       player.pos.z += player.vel.z * delta;
-      if (checkHorizontalAABB(player.pos) || (player.crouch && player.onGround && !checkFootSolid(player.pos))) {
-        player.pos.z = prevZ;
-      }
+      tryHorizontalStep('z', prevZ);
 
       // Vertical AABB Resolution (separate foot & head checks + Landing Spring Dip)
       const prevY = player.pos.y;
@@ -3200,8 +3918,7 @@
             }
             if (!player.inWater && gameMode === 'survival' && fallDist > 5.5) {
               player.health = Math.max(0, player.health - (fallDist - 4.5) * 10);
-              hurtTilt = 0.25;
-              document.getElementById('death-cause').innerText = "Cause: Mountain Fall";
+              triggerDamageFeedback("Cause: Mountain Fall");
             }
           }
           player.pos.y = Math.floor(player.pos.y - 0.02) + 1.001;
@@ -3251,18 +3968,40 @@
       const eyeH = (player.mountedAnimal ? 2.15 : (player.crouch ? 1.18 : 1.62)) - landDip + walkBob;
       const eyePos = new THREE.Vector3(player.pos.x, player.pos.y + eyeH, player.pos.z);
 
-      // Underwater Turquoise Fog & Buoyancy Tint
+      // Underwater Turquoise Fog, Vignette & Breath Oxygen
       const headBlock = getVoxelWorld(Math.floor(eyePos.x), Math.floor(eyePos.y), Math.floor(eyePos.z));
+      const underVig = document.getElementById('underwater-vignette');
       if (headBlock === BLOCKS.WATER) {
         scene.fog.color.setRGB(0.05, 0.32, 0.45);
         scene.fog.density = 0.065;
+        if (underVig) underVig.style.opacity = '1';
+        if (gameMode === 'survival') {
+          player.oxygen = Math.max(0, player.oxygen - 10 * delta);
+          if (player.oxygen <= 0) {
+            player.health = Math.max(0, player.health - 6 * delta);
+            if (dmgFxCooldown <= 0) {
+              dmgFxCooldown = 0.9;
+              triggerDamageFeedback("Cause: Drowned in Glacial Waters");
+            }
+          }
+        }
+      } else {
+        if (underVig) underVig.style.opacity = '0';
+        player.oxygen = Math.min(100, player.oxygen + 35 * delta);
       }
-      explorerAvatar.position.copy(player.pos);
-      explorerAvatar.rotation.y = player.yaw;
+      const oxyWrap = document.getElementById('oxygen-wrap');
+      if (oxyWrap) {
+        oxyWrap.style.display = (player.oxygen < 99.5) ? 'flex' : 'none';
+        document.getElementById('oxygen-fill').style.width = `${player.oxygen}%`;
+      }
       if (player.mountedAnimal) {
+        explorerAvatar.position.set(player.pos.x, player.pos.y + 0.62, player.pos.z);
         player.mountedAnimal.group.position.copy(player.pos);
         player.mountedAnimal.group.rotation.y = player.yaw;
+      } else {
+        explorerAvatar.position.copy(player.pos);
       }
+      explorerAvatar.rotation.y = player.yaw;
       const activeSlotObj = inventorySlots[activeSlot] || {};
       const holdingTorch = activeSlotObj.is_block && activeSlotObj.id === BLOCKS.TORCH;
       playerTorchLight.position.set(player.pos.x, player.pos.y + 1.5, player.pos.z);
@@ -3307,8 +4046,13 @@
         handGroup.visible = false;
       }
 
-      // Animate Held Hand Swing
-      if (swingTimer > 0) {
+      // Animate Held Hand Swing & Eating Crunch Bob
+      if (eatAnimTimer > 0) {
+        eatAnimTimer -= delta;
+        const bob = Math.abs(Math.sin(eatAnimTimer * 28)) * 0.09;
+        handGroup.position.set(0.22, -0.22 + bob, -0.52);
+        handGroup.rotation.set(0.35, -0.25, 0.2);
+      } else if (swingTimer > 0) {
         swingTimer -= delta;
         const s = Math.sin((1 - swingTimer / 0.22) * Math.PI) * 0.25;
         handGroup.position.set(0.45 - s * 0.4, -0.35 + s * 0.3, -0.7 - s);
@@ -3361,6 +4105,7 @@
       if (player.health <= 0 && document.getElementById('death-modal').style.display === 'none') {
         tryExitPointerLock();
         isLocked = false;
+        notifyGameplayStop();
         document.getElementById('death-modal').style.display = 'flex';
       }
 
@@ -3406,17 +4151,21 @@
         }
       }
 
-      // Animal AI Update + Knockback Physics
+      // Animal AI Update + Knockback & Hurt-Flash Physics
       animals.forEach(anim => {
         if (anim.cooldown > 0) anim.cooldown -= delta;
         if (anim.hurtTimer > 0) {
           anim.hurtTimer -= delta;
-          anim.group.position.y = getTerrainElevation(anim.group.position.x, anim.group.position.z) + 1.0 + Math.sin(anim.hurtTimer * Math.PI * 4) * 0.35;
+          if (anim.hurtMats) anim.hurtMats.forEach(m => m.color.setHex(0xff5555));
+          const baseHurtY = findGroundBelowY(anim.group.position.x, anim.group.position.y + 1.25, anim.group.position.z);
+          anim.group.position.y = baseHurtY + Math.max(0, Math.sin(anim.hurtTimer * Math.PI * 4) * 0.25);
+        } else if (anim.hurtMats) {
+          anim.hurtMats.forEach(m => m.color.setHex(0xffffff));
         }
         if (Math.hypot(anim.kbX || 0, anim.kbZ || 0) > 0.1) {
           const kx = anim.group.position.x + anim.kbX * delta;
           const kz = anim.group.position.z + anim.kbZ * delta;
-          const ky = getTerrainElevation(kx, kz) + 1.0;
+          const ky = findGroundBelowY(kx, anim.group.position.y + 1.25, kz);
           if (!isSolidAt(kx, ky + 0.5, kz)) {
             anim.group.position.x = kx;
             anim.group.position.z = kz;
@@ -3443,7 +4192,7 @@
           return;
         }
         if (anim.type === 'merchant') {
-          anim.group.position.y = findSafeSurfaceY(anim.group.position.x, anim.group.position.z);
+          anim.group.position.y = findGroundBelowY(anim.group.position.x, anim.group.position.y + 1.25, anim.group.position.z);
           anim.group.rotation.y = Math.atan2(anim.group.position.x - player.pos.x, anim.group.position.z - player.pos.z);
           return;
         }
@@ -3455,9 +4204,7 @@
           if (distToPlayer < 1.75 && anim.cooldown <= 0) {
             anim.cooldown = 1.6;
             player.health = Math.max(0, player.health - 8);
-            hurtTilt = 0.3;
-            playSound(110, 55, 0.14, 'sawtooth', 0.25);
-            document.getElementById('death-cause').innerText = `Cause: ${anim.name}`;
+            triggerDamageFeedback(`Cause: ${anim.name}`);
           }
         } else {
           anim.wanderTimer -= delta;
@@ -3471,7 +4218,7 @@
         }
         const nx = anim.group.position.x + anim.dx * delta;
         const nz = anim.group.position.z + anim.dz * delta;
-        const groundY = findSafeSurfaceY(nx, nz);
+        const groundY = findGroundBelowY(nx, anim.group.position.y + 1.25, nz);
         if (Math.abs(groundY - anim.group.position.y) <= 1.25 && distToPlayer > 1.55) {
           anim.group.position.x = nx;
           anim.group.position.z = nz;
@@ -3507,6 +4254,7 @@
       tc.style.display = vis ? 'none' : 'block';
       if (!vis) {
         isLocked = true;
+        notifyGameplayStart();
         document.getElementById('click-blocker').style.display = 'none';
       }
       showBanner(vis ? "Touch controls hidden" : "Touch controls enabled");
@@ -3560,7 +4308,12 @@
         }
       };
       bindTouchBtn('tbtn-jump', () => { keys['Space'] = true; }, () => { keys['Space'] = false; });
-      bindTouchBtn('tbtn-mine', () => { isLeftMouseDown = true; performPrimaryAction(); }, () => { isLeftMouseDown = false; });
+      bindTouchBtn('tbtn-mine', () => { isLeftMouseDown = true; performPrimaryAction(); }, () => {
+        isLeftMouseDown = false;
+        miningProgress = 0;
+        crackBoxMesh.visible = false;
+        document.getElementById('mining-bar-wrap').style.display = 'none';
+      });
       bindTouchBtn('tbtn-use', () => { performSecondaryAction(); });
       bindTouchBtn('tbtn-cam', () => {
         cycleCameraPerspective();
@@ -3569,6 +4322,12 @@
       // Right-side touch-drag camera look for mobile devices
       let lookTouchId = null, lastLookX = 0, lastLookY = 0;
       container.addEventListener('touchstart', e => {
+        const blockerOpen = document.getElementById('click-blocker').style.display !== 'none';
+        const anyModalOpen = document.getElementById('inventory-modal').style.display === 'block' ||
+                             document.getElementById('map-modal').style.display === 'block' ||
+                             document.getElementById('quests-modal').style.display === 'block' ||
+                             document.getElementById('settings-modal').style.display === 'block';
+        if (blockerOpen || anyModalOpen) return;
         for (let i = 0; i < e.changedTouches.length; i++) {
           const t = e.changedTouches[i];
           if (t.clientX > window.innerWidth * 0.35 && lookTouchId === null) {
@@ -3576,6 +4335,7 @@
             lastLookX = t.clientX;
             lastLookY = t.clientY;
             isLocked = true;
+            notifyGameplayStart();
             document.getElementById('click-blocker').style.display = 'none';
           }
         }
@@ -3604,10 +4364,16 @@
 
     // Yandex Games SDK Auto-Initialization & Visibility Audio Pause Compliance
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && audioCtx && audioCtx.state === 'running') {
-        audioCtx.suspend().catch(() => {});
-      } else if (!document.hidden && audioCtx && audioCtx.state === 'suspended' && isLocked) {
-        audioCtx.resume().catch(() => {});
+      if (document.hidden) {
+        notifyGameplayStop();
+        if (audioCtx && audioCtx.state === 'running') {
+          audioCtx.suspend().catch(() => {});
+        }
+      } else {
+        if (isLocked) notifyGameplayStart();
+        if (!audioMuted && audioCtx && audioCtx.state === 'suspended' && isLocked) {
+          audioCtx.resume().catch(() => {});
+        }
       }
     });
 

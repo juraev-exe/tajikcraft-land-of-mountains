@@ -194,8 +194,23 @@ func refresh() -> void:
 			icon.texture = TextureGenerator.get_tile_atlas_texture(res_tile)
 			hbox.add_child(icon)
 
+			if BlockRegistry.blocks.is_empty():
+				BlockRegistry.get_block(0)
+			if ItemRegistry.items.is_empty():
+				ItemRegistry.get_item(0)
+
+			var ing_parts: Array[String] = []
+			for req_id in recipe["ingredients"]:
+				var req_amt: int = recipe["ingredients"][req_id]
+				var req_name: String = ""
+				if BlockRegistry.blocks.has(req_id):
+					req_name = BlockRegistry.get_block(req_id)["name"]
+				elif ItemRegistry.items.has(req_id):
+					req_name = ItemRegistry.get_item(req_id)["name"]
+				ing_parts.append("%dx %s" % [req_amt, req_name])
+
 			var info_lbl: Label = Label.new()
-			info_lbl.text = " %s (x%d)" % [res_name, recipe["result_count"]]
+			info_lbl.text = " %s (x%d)\n  Needs: %s" % [res_name, recipe["result_count"], ", ".join(ing_parts)]
 			info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			hbox.add_child(info_lbl)
 
