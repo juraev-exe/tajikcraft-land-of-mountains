@@ -330,9 +330,28 @@
       margin-bottom: 12px;
     }
 
-    #inventory-modal { width: 840px; height: 520px; }
+    #inventory-modal { width: 860px; height: 560px; }
     .modal-layout { display: flex; gap: 24px; height: 100%; }
     .inv-side { flex: 1.25; display: flex; flex-direction: column; }
+    .equip-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--bg-raised); padding: 8px 12px; border-radius: 10px;
+      border: 1px solid var(--border-hairline); margin-bottom: 12px;
+    }
+    .equip-slots { display: flex; gap: 8px; align-items: center; }
+    .equip-slot {
+      width: 44px; height: 44px; border-radius: 8px;
+      background: var(--bg-deep); border: 1px solid var(--border-hairline);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; position: relative;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+    }
+    .equip-slot.equipped { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .equip-slot:hover { border-color: var(--accent); background: var(--bg-raised-hover); }
+    .equip-slot img { width: 26px; height: 26px; image-rendering: pixelated; }
+    .equip-slot span { font-family: var(--font-mono); font-size: 9px; line-height: 11px; color: var(--text-muted); }
+    #villager-modal { width: 520px; display: none; }
+    .trade-list { display: flex; flex-direction: column; gap: 8px; }
     .craft-side {
       flex: 1; display: flex; flex-direction: column;
       border-left: 1px solid var(--border-hairline); padding-left: 24px;
@@ -537,8 +556,9 @@
     }
     .touch-btn:active { transform: scale(0.93); background: var(--bg-raised-hover); }
 
-    @media (max-width: 1180px) {
+    @media (max-width: 1280px) {
       .mini-btn kbd { display: none; }
+      .mini-btn { padding: 0 10px; }
       #compass-bar { left: 296px; font-size: 11px; }
     }
 
@@ -606,6 +626,7 @@
     <button class="mini-btn" id="btn-top-quests" onclick="toggleQuests()"><span>Quests</span> <kbd>J</kbd></button>
     <button class="mini-btn" id="btn-top-map" onclick="toggleMap()"><span>Map</span> <kbd>M</kbd></button>
     <button class="mini-btn" id="btn-top-craft" onclick="toggleInventory('crafting_table')"><span>Backpack</span> <kbd>Tab</kbd></button>
+    <button class="mini-btn" id="btn-top-buzkashi" onclick="startBuzkashiChallenge()"><span>Buzkashi</span> <kbd>B</kbd></button>
     <button class="mini-btn" id="btn-top-weather" onclick="cycleWeather()"><span>Weather</span> <kbd>V</kbd></button>
     <button class="mini-btn" id="btn-top-touch" onclick="toggleTouchUI()"><span>Touch</span></button>
     <button class="mini-btn" id="btn-top-audio" onclick="toggleAudioMute()"><span>Sound</span></button>
@@ -648,6 +669,7 @@
     </div>
     <div class="xp-row">
       <span class="xp-badge" id="xp-level-lbl">Lv 1</span>
+      <span class="xp-badge" id="armor-badge" style="color: var(--accent);">Armor 60% · +15°C</span>
       <div class="xp-track"><div id="xp-fill"></div></div>
     </div>
     <div id="hotbar" class="surface-glass"></div>
@@ -686,18 +708,38 @@
           <h3>Backpack &amp; hotbar</h3>
           <button class="mini-btn" onclick="toggleInventory()"><span>Close</span> <kbd>Tab</kbd></button>
         </div>
-        <p class="panel-sub">Select a slot to swap with your active hotbar item, or click slots 1–9 to equip</p>
+        <div class="equip-bar">
+          <div>
+            <div style="font-size: 12px; font-weight: 500; color: var(--text-primary);">Tajik Attire &amp; Shield</div>
+            <div style="font-size: 11px; color: var(--text-secondary);" id="equip-stats-lbl">Armor: 60% · Warmth: +15°C</div>
+          </div>
+          <div class="equip-slots" id="equip-row"></div>
+        </div>
+        <p class="panel-sub">Click attire/shield in backpack to equip, or select a slot to swap with active hotbar</p>
         <div id="inv-grid-container" class="grid-slots"></div>
       </div>
       <div class="craft-side">
         <div class="panel-header">
           <h3 id="craft-header">Artisan crafting station</h3>
-          <button class="mini-btn" id="craft-filter-btn" onclick="toggleCraftFilter()">All recipes</button>
+          <div style="display:flex; gap:6px;">
+            <button class="mini-btn" id="btn-reward-gift" style="border-color: var(--accent); color: var(--accent);" onclick="claimRewardedBoost('gift')">2× Mine &amp; Gift</button>
+            <button class="mini-btn" id="craft-filter-btn" onclick="toggleCraftFilter()">All recipes</button>
+          </div>
         </div>
-        <p class="panel-sub">Craft tools, Tajik architecture, and bake traditional dishes</p>
+        <p class="panel-sub">Craft tools, Tajik architecture, waterwheels, bows, and bake traditional dishes</p>
         <div id="crafting-list" class="craft-list"></div>
       </div>
     </div>
+  </div>
+
+  <!-- Silk Road Villager & Chaykhona Trading Modal -->
+  <div id="villager-modal" class="game-panel">
+    <div class="panel-header">
+      <h3 id="villager-title">Silk Road Trader · Тоҷири Роҳи Абрешим</h3>
+      <button class="mini-btn" onclick="closeVillagerModal()"><span>Close</span> <kbd>Esc</kbd></button>
+    </div>
+    <p class="panel-sub" id="villager-greeting">Welcome, traveler! Rest by the Dastarkhan and exchange mountain treasures for provisions.</p>
+    <div id="villager-trades-list" class="trade-list"></div>
   </div>
 
   <!-- Quests & Achievements Modal -->
@@ -727,6 +769,9 @@
       <button class="mini-btn" onclick="fastTravelTo(7.5, -2.5, 'Ancient Panjakent')">Ancient Panjakent</button>
       <button class="mini-btn" onclick="fastTravelTo(-7.5, 14.5, 'Village Homestead')">Village Homestead</button>
       <button class="mini-btn" onclick="fastTravelTo(-8.5, -6.5, 'Vakhsh Gorge Bridge')">Gorge Bridge</button>
+      <button class="mini-btn" onclick="fastTravelTo(-8.5, 22.5, 'Iskanderkul Waterfall')">Iskanderkul Falls</button>
+      <button class="mini-btn" onclick="fastTravelTo(23.5, 22.5, 'Nurek Hydro Dam')">Nurek Dam</button>
+      <button class="mini-btn" onclick="fastTravelTo(7.5, 24.5, 'Chaykhona Tea Pavilion')">Chaykhona</button>
     </div>
   </div>
 
@@ -792,6 +837,7 @@
       </div>
       <div class="hero-actions">
         <button class="btn-start" onclick="respawnPlayer()">Respawn at camp or bed</button>
+        <button class="btn-secondary" id="btn-reward-revive" style="border-color: var(--accent); color: var(--accent);" onclick="claimRewardedBoost('revive')">Instant Revive + Feast</button>
       </div>
     </div>
   </div>
@@ -848,19 +894,21 @@
       WHEAT: 45, COTTON: 46, MELON: 47, BED: 48, TORCH: 49,
       LEAVES_APPLE: 50, LEAVES_MULBERRY: 51, WOOD_WILLOW: 52, LEAVES_WILLOW: 53,
       DECORATIVE_TILE: 54, FARMLAND: 55, MEDICINAL_HERBS: 56, MUDBRICK_PAKHSA: 57,
-      WOODEN_STAIRS: 58, SNOW_GRASS: 59, WOODEN_DOOR_OPEN: 60, WHEAT_SPROUT: 61
+      WOODEN_STAIRS: 58, SNOW_GRASS: 59, WOODEN_DOOR_OPEN: 60, WHEAT_SPROUT: 61, WATERWHEEL: 62
     };
 
     const ITEMS = {
       WOOD_PICKAXE: 100, STONE_PICKAXE: 101, IRON_PICKAXE: 102,
       WOOD_AXE: 103, STONE_AXE: 104, WOOD_SHOVEL: 106, WOOD_HOE: 109,
       WOOD_SWORD: 111, IRON_SWORD: 113, PAMIR_KORD: 114, FISHING_ROD: 115,
+      PAMIR_BOW: 116, ARROW: 117, WOODEN_SHIELD: 118,
       STICK: 200, COAL: 201, IRON_INGOT: 202, COPPER_INGOT: 203, GOLD_INGOT: 204,
       LAPIS_GEM: 205, RUBY_GEM: 206, CLAY_BALL: 207, RAW_COTTON: 209, FABRIC: 210,
       WOOL: 211, LEATHER: 212, WHEAT_SEEDS: 300, WHEAT: 301, COTTON_SEEDS: 302,
       NON_BREAD: 400, FATIR: 401, SAMBUSA: 402, OSHI_PALOV: 403, QURUTOB: 404, QURUT: 405,
       DRIED_APRICOTS: 406, WALNUTS: 407, MELON_SLICE: 409, RAW_MEAT: 410, COOKED_MEAT: 411,
       MILK_BOWL: 412, GREEN_TEA: 413, APPLE: 414, MULBERRY: 415, RAW_TROUT: 416, COOKED_TROUT: 417, EGG: 418,
+      SUMANAK: 419,
       TOKI_CAP: 500, CHAPAN_COAT: 501, PAMIRI_SOCKS: 502, DUTAR: 503, RUBAB: 504, TEAPOT: 505
     };
 
@@ -926,7 +974,8 @@
       [BLOCKS.WOODEN_STAIRS]: { name: "Wooden Steps (Зина)", solid: true, top: 64, side: 64, bottom: 64 },
       [BLOCKS.SNOW_GRASS]: { name: "Alpine Snow-Grass", solid: true, top: 4, side: 65, bottom: 1, drop: BLOCKS.DIRT },
       [BLOCKS.WOODEN_DOOR_OPEN]: { name: "Open Wooden Door (Дари кушода)", solid: false, transparent: true, top: 40, side: 40, bottom: 40, drop: BLOCKS.WOODEN_DOOR },
-      [BLOCKS.WHEAT_SPROUT]: { name: "Growing Wheat Sprout (Сабзаи гандум)", solid: false, transparent: true, is_plant: true, half_height: true, top: 51, side: 51, drop: ITEMS.WHEAT_SEEDS, dropItem: true }
+      [BLOCKS.WHEAT_SPROUT]: { name: "Growing Wheat Sprout (Сабзаи гандум)", solid: false, transparent: true, is_plant: true, half_height: true, top: 51, side: 51, drop: ITEMS.WHEAT_SEEDS, dropItem: true },
+      [BLOCKS.WATERWHEEL]: { name: "Wooden Waterwheel (Чархфалак)", solid: true, transparent: true, top: 35, side: 35, bottom: 35 }
     };
 
     const ITEM_DEFS = {
@@ -941,6 +990,9 @@
       [ITEMS.IRON_SWORD]: { name: "Iron Sword", tile: 81, is_tool: true, dmg: 18 },
       [ITEMS.PAMIR_KORD]: { name: "Pamir Kord Dagger (Корд)", tile: 82, is_tool: true, dmg: 25 },
       [ITEMS.FISHING_ROD]: { name: "River Fishing Rod", tile: 120, is_tool: true },
+      [ITEMS.PAMIR_BOW]: { name: "Pamiri Recurve Bow (Камон)", tile: 79, is_tool: true, is_bow: true, dmg: 22 },
+      [ITEMS.ARROW]: { name: "Feathered Arrow (Тир)", tile: 83 },
+      [ITEMS.WOODEN_SHIELD]: { name: "Carved Wooden Shield (Сипар)", tile: 35, is_armor: true, slot: 'shield', armorBonus: 20, warmBonus: 2.0 },
       [ITEMS.STICK]: { name: "Wooden Stick", tile: 83 },
       [ITEMS.COAL]: { name: "Mineral Coal", tile: 84 },
       [ITEMS.IRON_INGOT]: { name: "Forged Iron Ingot", tile: 85 },
@@ -974,9 +1026,10 @@
       [ITEMS.RAW_TROUT]: { name: "Mountain Trout (Гулмоҳӣ)", tile: 121, is_food: true, heal: 12, warm: 0 },
       [ITEMS.COOKED_TROUT]: { name: "Grilled Trout", tile: 122, is_food: true, heal: 38, warm: 10 },
       [ITEMS.EGG]: { name: "Farm Egg", tile: 123 },
-      [ITEMS.TOKI_CAP]: { name: "Embroidered Toki Cap (Тоқӣ)", tile: 114, warmBonus: 3.0 },
-      [ITEMS.CHAPAN_COAT]: { name: "Warm Quilted Chapan (Чапон)", tile: 115, warmBonus: 12.0 },
-      [ITEMS.PAMIRI_SOCKS]: { name: "Pamiri Jurab Socks (Ҷӯроб)", tile: 116, warmBonus: 6.0 },
+      [ITEMS.SUMANAK]: { name: "Navruz Sumanak (Суманак)", tile: 104, is_food: true, heal: 50, warm: 15 },
+      [ITEMS.TOKI_CAP]: { name: "Embroidered Toki Cap (Тоқӣ)", tile: 114, is_armor: true, slot: 'head', armorBonus: 15, warmBonus: 3.0 },
+      [ITEMS.CHAPAN_COAT]: { name: "Warm Quilted Chapan (Чапон)", tile: 115, is_armor: true, slot: 'coat', armorBonus: 45, warmBonus: 12.0 },
+      [ITEMS.PAMIRI_SOCKS]: { name: "Pamiri Jurab Socks (Ҷӯроб)", tile: 116, is_armor: true, slot: 'feet', armorBonus: 20, warmBonus: 6.0 },
       [ITEMS.DUTAR]: { name: "Tajik Dutar (Дутор)", tile: 117, is_instrument: true },
       [ITEMS.RUBAB]: { name: "Pamiri Rubab (Рубоб)", tile: 118, is_instrument: true },
       [ITEMS.TEAPOT]: { name: "Chaynik Teapot (Чойник)", tile: 119 }
@@ -1016,7 +1069,13 @@
       { id: BLOCKS.BED, count: 1, is_block: true, req: { [BLOCKS.PLANKS]: 3, [ITEMS.WOOL]: 2 }, station: 'crafting_table' },
       { id: BLOCKS.GLASS, count: 4, is_block: true, req: { [BLOCKS.SAND]: 2, [ITEMS.COAL]: 1 }, station: 'tandoor' },
       { id: ITEMS.STONE_AXE, count: 1, is_block: false, req: { [BLOCKS.COBBLESTONE]: 3, [ITEMS.STICK]: 2 }, station: 'any' },
-      { id: ITEMS.IRON_SWORD, count: 1, is_block: false, req: { [ITEMS.IRON_INGOT]: 2, [ITEMS.STICK]: 1 }, station: 'crafting_table' }
+      { id: ITEMS.IRON_SWORD, count: 1, is_block: false, req: { [ITEMS.IRON_INGOT]: 2, [ITEMS.STICK]: 1 }, station: 'crafting_table' },
+      { id: ITEMS.PAMIRI_SOCKS, count: 1, is_block: false, req: { [ITEMS.WOOL]: 2, [ITEMS.RAW_COTTON]: 1 }, station: 'any' },
+      { id: ITEMS.WOODEN_SHIELD, count: 1, is_block: false, req: { [BLOCKS.PLANKS]: 4, [ITEMS.IRON_INGOT]: 1 }, station: 'crafting_table' },
+      { id: ITEMS.PAMIR_BOW, count: 1, is_block: false, req: { [ITEMS.STICK]: 3, [ITEMS.RAW_COTTON]: 2 }, station: 'any' },
+      { id: ITEMS.ARROW, count: 8, is_block: false, req: { [ITEMS.STICK]: 1, [BLOCKS.COBBLESTONE]: 1 }, station: 'any' },
+      { id: BLOCKS.WATERWHEEL, count: 1, is_block: true, req: { [BLOCKS.PLANKS]: 4, [ITEMS.STICK]: 4 }, station: 'crafting_table' },
+      { id: ITEMS.SUMANAK, count: 2, is_block: false, req: { [ITEMS.WHEAT]: 3, [ITEMS.MILK_BOWL]: 1 }, station: 'tandoor' }
     ];
 
     // --- PROCEDURAL AUDIO SYNTHESIZER ---
@@ -1654,9 +1713,9 @@
 
     function isInSpawnPlaza(wx, wz) {
       // Reserve areas for landmarks & spawn courtyard so random trees never block doorways or spawn
-      if (wx >= 1 && wx <= 14 && wz >= 0 && wz <= 21) return true;
-      if (wx >= 16 && wx <= 31 && wz >= 2 && wz <= 14) return true;
-      if (wx >= -13 && wx <= -1 && wz >= 2 && wz <= 14) return true;
+      if (wx >= 1 && wx <= 14 && wz >= 0 && wz <= 30) return true;
+      if (wx >= 16 && wx <= 31 && wz >= 2 && wz <= 30) return true;
+      if (wx >= -14 && wx <= -1 && wz >= 2 && wz <= 30) return true;
       return false;
     }
 
@@ -1681,12 +1740,21 @@
               id = BLOCKS.STONE;
             } else if (y < h - 3) {
               const r = seededHash(wx + y * 13, wz - y * 7);
-              id = biome.rock;
-              if (r < 0.03) id = BLOCKS.COAL_ORE;
-              else if (r < 0.045) id = BLOCKS.IRON_ORE;
-              else if (r < 0.052 && biome.id === 2) id = BLOCKS.GOLD_ORE;
-              else if (r < 0.058 && biome.id === 0) id = BLOCKS.LAPIS_ORE;
-              else if (r < 0.062 && biome.id === 0) id = BLOCKS.RUBY_ORE;
+              const caveNoise = (y >= 5 && y <= h - 6 && !isInSpawnPlaza(wx, wz))
+                ? Math.sin(wx * 0.22 + y * 0.15) * Math.cos(y * 0.34) * Math.sin(wz * 0.22 - y * 0.12)
+                : 0;
+              if (caveNoise > 0.62) {
+                id = (y === 6 && r < 0.04) ? BLOCKS.TORCH : BLOCKS.AIR;
+              } else if (caveNoise > 0.48) {
+                id = r < 0.18 ? BLOCKS.LAPIS_ORE : (r < 0.32 ? BLOCKS.RUBY_ORE : (r < 0.45 ? BLOCKS.GOLD_ORE : biome.rock));
+              } else {
+                id = biome.rock;
+                if (r < 0.03) id = BLOCKS.COAL_ORE;
+                else if (r < 0.045) id = BLOCKS.IRON_ORE;
+                else if (r < 0.052 && biome.id === 2) id = BLOCKS.GOLD_ORE;
+                else if (r < 0.058 && biome.id === 0) id = BLOCKS.LAPIS_ORE;
+                else if (r < 0.062 && biome.id === 0) id = BLOCKS.RUBY_ORE;
+              }
             } else if (y < h) {
               id = (biome.top === BLOCKS.SNOW && y >= h - 2) ? BLOCKS.SNOW : biome.sub;
             } else if (y === h) {
@@ -1751,6 +1819,12 @@
         buildCaravanserai(18, getTerrainElevation(23, -8), -13);
       } else if (cx === -1 && cz === -1) {
         buildGorgeBridge(-14, getTerrainElevation(-8, -8), -10);
+      } else if (cx === -1 && cz === 1) {
+        buildIskanderkulWaterfall(-12, getTerrainElevation(-8, 22), 18);
+      } else if (cx === 0 && cz === 1) {
+        buildChaykhona(3, getTerrainElevation(7, 22), 19);
+      } else if (cx === 1 && cz === 1) {
+        buildNurekDam(18, getTerrainElevation(23, 22), 18);
       } else if (cb.id === 0 && lmHash % 18 === 0) {
         buildPamiriChorxona(cx * CHUNK_SIZE + 2, chb, cz * CHUNK_SIZE + 2);
       } else if (cb.id === 2 && lmHash % 20 === 0) {
@@ -1985,6 +2059,110 @@
       }
     }
 
+    function buildIskanderkulWaterfall(ox, oy, oz) {
+      prepareStructureSite(ox, oy, oz, 10, 9, 9, BLOCKS.LIMESTONE);
+      for (let x = 0; x < 10; x++) {
+        for (let z = 0; z < 9; z++) {
+          setVoxelWorld(ox + x, oy, oz + z, (x >= 2 && x <= 7 && z >= 4 && z <= 7) ? BLOCKS.WATER : BLOCKS.LIMESTONE);
+          if (z <= 2) {
+            for (let y = 1; y <= 7; y++) {
+              const isSecretCave = (z >= 1 && x >= 3 && x <= 6 && y <= 3);
+              if (!isSecretCave) {
+                setVoxelWorld(ox + x, oy + y, oz + z, (y === 2 && (x === 2 || x === 7)) ? BLOCKS.LAPIS_ORE : BLOCKS.LIMESTONE);
+              }
+            }
+          }
+        }
+      }
+      // 7-block cascading turquoise waterfall curtain + top spring
+      for (let y = 1; y <= 7; y++) {
+        setVoxelWorld(ox + 4, oy + y, oz + 3, BLOCKS.WATER);
+        setVoxelWorld(ox + 5, oy + y, oz + 3, BLOCKS.WATER);
+      }
+      setVoxelWorld(ox + 4, oy + 7, oz + 2, BLOCKS.WATER);
+      setVoxelWorld(ox + 5, oy + 7, oz + 2, BLOCKS.WATER);
+      // Hidden treasure cave behind the waterfall
+      setVoxelWorld(ox + 4, oy + 1, oz + 1, BLOCKS.CHEST);
+      setVoxelWorld(ox + 5, oy + 1, oz + 1, BLOCKS.RUBY_ORE);
+      setVoxelWorld(ox + 3, oy + 2, oz + 1, BLOCKS.TORCH);
+      setVoxelWorld(ox + 6, oy + 2, oz + 1, BLOCKS.TORCH);
+    }
+
+    function buildNurekDam(ox, oy, oz) {
+      prepareStructureSite(ox, oy, oz, 12, 10, 10, BLOCKS.PAMIR_GRANITE);
+      for (let x = 0; x < 12; x++) {
+        for (let z = 0; z < 10; z++) {
+          setVoxelWorld(ox + x, oy, oz + z, BLOCKS.COBBLESTONE);
+          if (z >= 6) {
+            for (let y = 1; y <= 6; y++) {
+              const isRim = (x === 0 || x === 11 || z === 9);
+              setVoxelWorld(ox + x, oy + y, oz + z, isRim ? BLOCKS.PAMIR_GRANITE : BLOCKS.WATER);
+            }
+          } else if (z >= 3 && z <= 5) {
+            for (let y = 1; y <= 7; y++) {
+              const isSpillway = (x >= 5 && x <= 6 && z === 3);
+              const isMosaic = (z === 3 && y === 5 && x >= 3 && x <= 8);
+              setVoxelWorld(ox + x, oy + y, oz + z, isSpillway ? BLOCKS.WATER : (isMosaic ? BLOCKS.DECORATIVE_TILE : BLOCKS.COBBLESTONE));
+            }
+          }
+        }
+      }
+      setVoxelWorld(ox + 3, oy + 2, oz + 2, BLOCKS.TORCH);
+      setVoxelWorld(ox + 8, oy + 2, oz + 2, BLOCKS.TORCH);
+    }
+
+    function buildChaykhona(ox, oy, oz) {
+      prepareStructureSite(ox, oy, oz, 10, 10, 7, BLOCKS.COBBLESTONE);
+      for (let x = 0; x < 10; x++) {
+        for (let z = 0; z < 10; z++) {
+          const isStream = (z >= 4 && z <= 5);
+          const isBridge = (isStream && x >= 4 && x <= 5);
+          setVoxelWorld(ox + x, oy, oz + z, isBridge ? BLOCKS.PLANKS : (isStream ? BLOCKS.WATER : BLOCKS.COBBLESTONE));
+          if (x >= 1 && x <= 8 && z >= 1 && z <= 8) {
+            setVoxelWorld(ox + x, oy + 4, oz + z, BLOCKS.ROOF_TILE);
+          }
+        }
+      }
+      [[1,1],[8,1],[1,8],[8,8]].forEach(([px, pz]) => {
+        for (let y = 1; y <= 3; y++) setVoxelWorld(ox + px, oy + y, oz + pz, BLOCKS.CHORXONA_PILLAR);
+      });
+      // Raised Kat carpets over the stream sides + Tandoor + Waterwheel
+      for (let kx = 2; kx <= 3; kx++) {
+        setVoxelWorld(ox + kx, oy + 1, oz + 2, BLOCKS.SUZANI_CARPET);
+        setVoxelWorld(ox + kx + 4, oy + 1, oz + 2, BLOCKS.SUZANI_CARPET);
+      }
+      setVoxelWorld(ox + 8, oy + 1, oz + 7, BLOCKS.TANDOOR);
+      setVoxelWorld(ox + 1, oy + 1, oz + 7, BLOCKS.CHEST);
+      setVoxelWorld(ox + 1, oy + 1, oz + 4, BLOCKS.WATERWHEEL);
+      setVoxelWorld(ox + 4, oy + 2, oz + 1, BLOCKS.TORCH);
+      setVoxelWorld(ox + 5, oy + 2, oz + 8, BLOCKS.TORCH);
+    }
+
+    const waterwheelMeshes = new Map();
+    function syncWaterwheelMesh(wx, wy, wz) {
+      const k = voxelKey(wx, wy, wz);
+      if (waterwheelMeshes.has(k)) return;
+      const wg = new THREE.Group();
+      wg.position.set(wx + 0.5, wy + 0.5, wz + 0.5);
+      const hub = new THREE.Mesh(createTexturedBoxGeo(0.32, 0.32, 0.32, 35), entityAtlasMaterial);
+      wg.add(hub);
+      for (let i = 0; i < 4; i++) {
+        const spoke = new THREE.Mesh(createTexturedBoxGeo(0.14, 1.35, 0.24, 17), entityAtlasMaterial);
+        spoke.rotation.z = (i * Math.PI) / 4;
+        wg.add(spoke);
+      }
+      scene.add(wg);
+      waterwheelMeshes.set(k, wg);
+    }
+    function removeWaterwheelMesh(wx, wy, wz) {
+      const k = voxelKey(wx, wy, wz);
+      if (!waterwheelMeshes.has(k)) return;
+      const wg = waterwheelMeshes.get(k);
+      scene.remove(wg);
+      wg.traverse(c => { if (c.geometry) c.geometry.dispose(); });
+      waterwheelMeshes.delete(k);
+    }
+
     function computeVertexAO(wx, wy, wz, cxOff, cyOff, czOff) {
       const sx = wx + (cxOff > 0.5 ? 1 : -1);
       const sy = wy + (cyOff > 0.5 ? 1 : -1);
@@ -2081,6 +2259,9 @@
             if (bId === BLOCKS.TORCH) {
               addTorchPost(wx, y, wz, def.side, positions, normals, uvs, colors);
               continue;
+            }
+            if (bId === BLOCKS.WATERWHEEL) {
+              syncWaterwheelMesh(wx, y, wz);
             }
             if (bId === BLOCKS.WOODEN_DOOR || bId === BLOCKS.WOODEN_DOOR_OPEN) {
               addDoorPanel(wx, y, wz, def.side, bId === BLOCKS.WOODEN_DOOR_OPEN, positions, normals, uvs, colors);
@@ -2260,7 +2441,7 @@
 
     // --- TEXTURED 3D WILDLIFE ---
     const animals = [];
-    function spawnAnimal(type, x, y, z) {
+    function spawnAnimal(type, x, y, z, isBaby = false) {
       const group = new THREE.Group();
       let coatTile = 128, name = "Marco Polo Sheep", hasHorns = false, health = 30, fly = false, hostile = false;
       if (type === 'sheep') { coatTile = 128; name = "Marco Polo Sheep (Архар)"; hasHorns = true; }
@@ -2272,10 +2453,12 @@
       else if (type === 'cow') { coatTile = 136; name = "Mountain Cow"; health = 35; }
       else if (type === 'horse') { coatTile = 137; name = "Karabair Horse (Аспи Қарабоир)"; health = 40; }
       else if (type === 'merchant') { coatTile = 115; name = "Silk Road Trader (Тоҷири Роҳи Абрешим)"; health = 60; }
+      else if (type === 'chaykhonachi') { coatTile = 115; name = "Chaykhona Tea Master (Чойхоначӣ)"; health = 60; }
 
-      const isMerchant = (type === 'merchant');
+      const isMerchant = (type === 'merchant' || type === 'chaykhonachi');
       const legs = [];
       const hurtMats = [];
+      let wingL = null, wingR = null;
       if (isMerchant) {
         const mRig = buildMinecraftCharacterRig(group, true);
         legs.push(mRig.legLPivot, mRig.legRPivot, mRig.armLPivot, mRig.armRPivot);
@@ -2283,20 +2466,56 @@
         const mobMat = entityAtlasMaterial.clone();
         hurtMats.push(mobMat);
         const bodyGeo = fly
-          ? createTexturedBoxGeo(1.4, 0.18, 0.55, coatTile)
+          ? createTexturedBoxGeo(0.45, 0.22, 0.65, coatTile)
           : createTexturedBoxGeo(0.7, 0.65, 1.15, coatTile);
         const body = new THREE.Mesh(bodyGeo, mobMat);
         body.position.y = fly ? 0 : 0.78;
         group.add(body);
 
         const head = new THREE.Mesh(createTexturedBoxGeo(0.42, 0.42, 0.48, coatTile), mobMat);
-        head.position.set(0, fly ? 0.1 : 1.18, -0.68);
+        head.position.set(0, fly ? 0.08 : 1.18, fly ? -0.45 : -0.68);
         group.add(head);
 
+        if (fly) {
+          wingL = new THREE.Group();
+          wingL.position.set(-0.22, 0.04, 0);
+          const wMeshL = new THREE.Mesh(createTexturedBoxGeo(0.75, 0.08, 0.42, coatTile), mobMat);
+          wMeshL.position.x = -0.35;
+          wingL.add(wMeshL);
+          group.add(wingL);
+
+          wingR = new THREE.Group();
+          wingR.position.set(0.22, 0.04, 0);
+          const wMeshR = new THREE.Mesh(createTexturedBoxGeo(0.75, 0.08, 0.42, coatTile), mobMat);
+          wMeshR.position.x = 0.35;
+          wingR.add(wMeshR);
+          group.add(wingR);
+        } else {
+          // 3D Snout & Tail
+          const snout = new THREE.Mesh(createTexturedBoxGeo(0.26, 0.22, 0.22, coatTile), mobMat);
+          snout.position.set(0, 1.12, -0.96);
+          group.add(snout);
+
+          const isLongTail = (type === 'leopard' || type === 'fox' || type === 'horse');
+          const tail = new THREE.Mesh(
+            createTexturedBoxGeo(0.14, isLongTail ? 0.14 : 0.28, isLongTail ? 0.58 : 0.16, coatTile),
+            mobMat
+          );
+          tail.position.set(0, 0.85, isLongTail ? 0.80 : 0.62);
+          if (isLongTail) tail.rotation.x = -0.35;
+          group.add(tail);
+        }
+
         if (hasHorns) {
-          const horn = new THREE.Mesh(createTexturedBoxGeo(0.95, 0.25, 0.35, 140), mobMat);
-          horn.position.set(0, 1.48, -0.6);
-          group.add(horn);
+          const hornBase = new THREE.Mesh(createTexturedBoxGeo(0.92, 0.20, 0.26, 140), mobMat);
+          hornBase.position.set(0, 1.46, -0.62);
+          group.add(hornBase);
+          const hornTipL = new THREE.Mesh(createTexturedBoxGeo(0.16, 0.26, 0.22, 140), mobMat);
+          hornTipL.position.set(-0.42, 1.58, -0.56);
+          group.add(hornTipL);
+          const hornTipR = new THREE.Mesh(createTexturedBoxGeo(0.16, 0.26, 0.22, 140), mobMat);
+          hornTipR.position.set(0.42, 1.58, -0.56);
+          group.add(hornTipR);
         }
 
         if (!fly) {
@@ -2310,10 +2529,11 @@
         }
       }
 
+      if (isBaby) group.scale.setScalar(0.55);
       group.position.set(x, y, z);
       group.userData = { animalRef: null };
       scene.add(group);
-      const animObj = { group, legs, hurtMats, type, name, health, fly, hostile, wanderTimer: 1.5, dx: 0, dz: 0, cooldown: 0, kbX: 0, kbZ: 0, hurtTimer: 0 };
+      const animObj = { group, legs, hurtMats, wingL, wingR, isBaby, type, name: isBaby ? `Baby ${name}` : name, health, fly, hostile, wanderTimer: 1.5, dx: 0, dz: 0, cooldown: 0, kbX: 0, kbZ: 0, hurtTimer: 0 };
       group.userData.animalRef = animObj;
       group.traverse(c => { c.userData.animalRef = animObj; });
       animals.push(animObj);
@@ -2353,6 +2573,11 @@
       inventorySlots[10] = { id: ITEMS.CHAPAN_COAT, count: 1, is_block: false };
       inventorySlots[11] = { id: BLOCKS.TANDOOR, count: 1, is_block: true };
       inventorySlots[12] = { id: BLOCKS.WORKBENCH, count: 1, is_block: true };
+      inventorySlots[13] = { id: ITEMS.PAMIR_BOW, count: 1, is_block: false };
+      inventorySlots[14] = { id: ITEMS.ARROW, count: 16, is_block: false };
+      inventorySlots[15] = { id: ITEMS.PAMIRI_SOCKS, count: 1, is_block: false };
+      inventorySlots[16] = { id: ITEMS.WOODEN_SHIELD, count: 1, is_block: false };
+      inventorySlots[17] = { id: ITEMS.WHEAT, count: 6, is_block: false };
     }
     let activeSlot = 0;
     let currentStation = 'crafting_table';
@@ -2493,7 +2718,10 @@
       { id: 'angler', title: '6. Vakhsh River Angler · Моҳигири Вахш', desc: 'Cast your fishing rod at water to catch Mountain Trout', progress: 0, goal: 1, done: false, xp: 95, rewardId: ITEMS.COOKED_TROUT, rewardCount: 2, rewardBlock: false },
       { id: 'rider', title: '7. Rider of the Roof of the World · Савора', desc: 'Mount a Karabair Horse or Pamir Yak with Right Click', progress: 0, goal: 1, done: false, xp: 100, rewardId: ITEMS.CHAPAN_COAT, rewardCount: 1, rewardBlock: false },
       { id: 'trader', title: '8. Merchant of the Silk Road · Тоҷир', desc: 'Trade with the Silk Road Trader or open a Sanduq Chest', progress: 0, goal: 1, done: false, xp: 120, rewardId: ITEMS.OSHI_PALOV, rewardCount: 2, rewardBlock: false },
-      { id: 'music', title: '9. Master of Shashmaqom · Устоди Шашмақом', desc: 'Play a melody on the traditional Tajik Dutar or Rubab', progress: 0, goal: 1, done: false, xp: 150, rewardId: ITEMS.RUBY_GEM, rewardCount: 2, rewardBlock: false }
+      { id: 'music', title: '9. Master of Shashmaqom · Устоди Шашмақом', desc: 'Play a melody on the traditional Tajik Dutar or Rubab', progress: 0, goal: 1, done: false, xp: 150, rewardId: ITEMS.RUBY_GEM, rewardCount: 2, rewardBlock: false },
+      { id: 'cavern', title: '10. Badakhshan Gem Explorer · Кофтукови лаъл', desc: 'Mine underground Lapis/Ruby or equip Tajik attire/shield', progress: 0, goal: 1, done: false, xp: 130, rewardId: ITEMS.WOODEN_SHIELD, rewardCount: 1, rewardBlock: false },
+      { id: 'herder', title: '11. Pamiri Herder & Archer · Чорводор ва камонвар', desc: 'Feed wheat/apple to breed wildlife or shoot the Pamiri Bow', progress: 0, goal: 1, done: false, xp: 140, rewardId: ITEMS.SUMANAK, rewardCount: 2, rewardBlock: false },
+      { id: 'buzkashi', title: '12. Champion of Buzkashi · Қаҳрамони Бузкашӣ', desc: 'Ride through a Buzkashi checkpoint ring (B) or visit the Chaykhona', progress: 0, goal: 1, done: false, xp: 180, rewardId: ITEMS.RUBY_GEM, rewardCount: 3, rewardBlock: false }
     ];
 
     function addPlayerXP(amt) {
@@ -2796,7 +3024,10 @@
         { x: 24, z: -7, col: '#d99b43' },
         { x: 8, z: -8, col: '#d99b43' },
         { x: -7, z: 8, col: '#d99b43' },
-        { x: -8, z: -8, col: '#d99b43' }
+        { x: -8, z: -8, col: '#d99b43' },
+        { x: -8, z: 22, col: '#38bdf8' },
+        { x: 23, z: 22, col: '#38bdf8' },
+        { x: 7, z: 24, col: '#4cc38a' }
       ];
       landmarks.forEach(lm => {
         const mx = Math.round(47 + (lm.x - px) / 3);
